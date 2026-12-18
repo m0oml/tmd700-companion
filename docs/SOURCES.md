@@ -7,4 +7,4 @@
 - pytmd700 (n1ywb), Python 2 reference implementation
 - Hamlib `rigs/kenwood/th.c`, `tmd700.c` (shared with other Kenwood handhelds: hints only)
 
-The Kenwood PDFs are not in this repository. Obtain them from Kenwood or the user's `~/radio/tmd700-docs/`.
+The Kenwood and other PDFs are in `manuals/` on the developer machine. That folder is git-ignored on purpose (copyrighted), so a fresh clone will not have it. See `manuals/README.md`.

@@ -51,4 +51,4 @@ Written for the next agent. Read it fully before coding.
 
 ## Source material (outside this repo)
 
-On the user's machine under `~/radio/tmd700-docs/`: Kenwood manuals (copyrighted PDFs, deliberately **not** copied here), K7JAR and F6DQM command lists, and `~/radio/pytmd700` (Python 2 reference implementation). `docs/COMMAND-REFERENCE.md` here is the consolidated reference.
+In `manuals/` (git-ignored, copyrighted, present only on the developer machine; index in `manuals/README.md`) and under `~/radio/tmd700-docs/`: Kenwood manuals, K7JAR and F6DQM command lists, and `~/radio/pytmd700` (Python 2 reference implementation). `docs/COMMAND-REFERENCE.md` here is the consolidated reference.
