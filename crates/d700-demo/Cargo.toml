@@ -1,0 +1,8 @@
+[package]
+name = "d700-demo"
+version.workspace = true
+edition.workspace = true
+description = "Command line demo that drives the simulated radio."
+
+[dependencies]
+d700-core = { path = "../d700-core" }

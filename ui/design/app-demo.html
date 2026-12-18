@@ -1,0 +1,76 @@
+<!doctype html><meta charset=utf-8><title>TM-D700 Companion — demo</title><style>
+*{box-sizing:border-box}html,body{margin:0}body{width:1280px;height:800px;background:#12151a;font-family:Cantarell,Inter,'DejaVu Sans',sans-serif;color:#dfe3ea;font-size:13px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:74px 40px 1fr 26px;overflow:hidden}
+.strip{background:#1a1e25;border-bottom:1px solid #2a3039;display:flex;align-items:center;padding:0 16px;gap:12px;overflow:hidden}.app{white-space:nowrap}
+.app{font-weight:700;font-size:15px}.app small{display:block;color:#8892a2;font-weight:400;font-size:11px}
+.bd{display:flex;gap:12px;align-items:center;padding:6px 14px;border-radius:10px;background:#12151a;border:1px solid #2a3039}.bd.tx{border-color:#3b82f6}
+.bd .l{font-size:10px;letter-spacing:.14em;color:#8892a2;width:44px}.bd .f{font-size:24px;font-weight:300;font-variant-numeric:tabular-nums}.bd .f small{font-size:12px;color:#8892a2}
+.sm{display:flex;gap:2px}.sm i{width:6px;height:14px;border-radius:1px;background:#252b35}.sm i.on{background:#3ddc84}.sm i.hi.on{background:#e8c547}
+.b{display:inline-block;padding:2px 8px;margin-right:4px;border-radius:5px;background:#252b35;color:#aab3c2;font-size:11.5px}.b.on{background:#3b82f6;color:#fff}.b.g{background:#1f3b2b;color:#6fe3a0}.b.y{background:#3a2f12;color:#e8c547}
+.sp{flex:1}.bd .f,.b,.demo{white-space:nowrap}.bd .f small{margin-left:2px}.demo{padding:3px 12px;border-radius:12px;background:#3a2f12;color:#e8c547;font-weight:600;font-size:12px;letter-spacing:.08em}
+.tabs{background:#161a21;border-bottom:1px solid #2a3039;display:flex;gap:4px;padding:6px 16px 0}
+.tab{padding:9px 18px;border-radius:8px 8px 0 0;color:#8892a2;cursor:pointer}.tab.on{background:#12151a;color:#fff;box-shadow:0 -2px 0 #3b82f6 inset}
+.page{display:none;padding:14px;min-height:0}.page.on{display:grid}
+.card{background:#1a1e25;border:1px solid #2a3039;border-radius:12px;padding:14px;position:relative;min-height:0;overflow:hidden}.card h3{margin:0 0 10px;font-size:11px;letter-spacing:.14em;color:#8892a2;font-weight:600;display:flex;justify-content:space-between}
+.card h3 em{font-style:normal;color:#5d6778;letter-spacing:.04em;font-weight:400}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 8px;text-align:left;border-bottom:1px solid #232933;white-space:nowrap}th{color:#8892a2;font-size:10.5px;letter-spacing:.1em;font-weight:600}tr.sel td{background:#1f2c44}td.m{font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:7px 10px}.kv span{color:#8892a2}
+.note{color:#8892a2;font-size:12px;line-height:1.5}.warn{color:#e8c547}
+.sw{display:inline-block;width:30px;height:16px;border-radius:8px;background:#252b35;position:relative;vertical-align:middle}.sw.on{background:#3b82f6}.sw:after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#e9edf4}.sw.on:after{left:16px}
+.pk{font-family:'DejaVu Sans Mono',monospace;font-size:11.5px;line-height:1.6;color:#9fb0c8}
+.foot{background:#1a1e25;border-top:1px solid #2a3039;display:flex;align-items:center;padding:0 16px;gap:20px;color:#8892a2;font-size:11.5px}
+.chip{padding:3px 10px;background:#252b35;border-radius:12px;color:#aab6cc;margin-right:6px;display:inline-block}.chip.on{background:#3b82f6;color:#fff}.chip.dis{opacity:.4;text-decoration:line-through}
+.btn{display:inline-block;padding:7px 14px;border-radius:8px;background:#3b82f6;color:#fff;margin-right:8px}.btn.o{background:#252b35;color:#c3cde0}
+</style>
+<div class=strip>
+<div class=app>TM-D700<small>Companion · demo</small></div>
+<div class="bd tx"><span class=l>A<br>TX/CTL</span><span class=f>145.500<small> MHz</small></span><div><span class="b on">FM</span><span class=b>HIGH 50 W</span><div class=sm style="margin-top:5px"><i class=on></i><i class=on></i><i class=on></i><i class=on></i><i class=on></i><i></i><i></i><i class=hi></i></div></div></div>
+<div class=bd><span class=l>B<br>RX</span><span class=f style="color:#aab3c2">436.795<small> MHz</small></span><div><span class="b on">FM</span><span class=b>MED ~10 W</span><div class=sm style="margin-top:5px"><i class=on></i><i class=on></i><i></i><i></i><i></i><i></i><i></i><i class=hi></i></div></div></div>
+<div><span class="b g">TNC APRS</span><span class="b g">DIGI ON</span></div>
+<span class=sp></span><span class=demo>DEMO · NO RADIO</span></div>
+<div class=tabs><div class=tab data-t=mem>Memories</div><div class=tab data-t=aprs>APRS</div><div class=tab data-t=sat>Satellite</div><div class=tab data-t=scan>Visual scan</div></div>
+
+<div class=page id=mem style="grid-template-columns:1fr 330px;gap:14px"><div class=card><h3>MEMORY CHANNELS <em>200 channels + L0–L9 / U0–U9 band edges · names up to 8 characters</em></h3>
+<table><tr><th>CH</th><th>NAME</th><th>RX</th><th>SHIFT</th><th>OFFSET</th><th>TONE</th><th>MODE</th><th>STEP</th><th>LOCK</th></tr>
+<tr><td>001</td><td>CALL 2M</td><td class=m>145.500</td><td>—</td><td>—</td><td>—</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr><td>002</td><td>RPT 1</td><td class=m>145.7500</td><td>−</td><td>0.600</td><td>CT 77.0</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr class=sel><td>003</td><td>RPT 2</td><td class=m>145.6000</td><td>−</td><td>0.600</td><td>CT 67.0</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr><td>004</td><td>APRS EU</td><td class=m>144.800</td><td>—</td><td>—</td><td>—</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr><td>005</td><td>ISS</td><td class=m>145.825</td><td>—</td><td>—</td><td>—</td><td>FM</td><td>5</td><td></td></tr>
+<tr><td>006</td><td>SO-50 DN</td><td class=m>436.795</td><td>—</td><td>—</td><td>—</td><td>FM</td><td>5</td><td></td></tr>
+<tr><td>007</td><td>UHF RPT</td><td class=m>433.0000</td><td>−</td><td>1.600</td><td>CT 77.0</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr><td>008</td><td>PMR 446</td><td class=m>446.0000</td><td>—</td><td>—</td><td>DCS 023</td><td>FM</td><td>12.5</td><td></td></tr>
+<tr><td>009</td><td>AIR TWR</td><td class=m>118.0000</td><td>—</td><td>—</td><td>—</td><td>AM</td><td>25</td><td>L/O</td></tr>
+<tr><td>010</td><td></td><td class=m style="color:#5d6778">empty</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>…</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table></div>
+<div style="display:grid;gap:14px;grid-template-rows:auto auto 1fr"><div class=card><h3>CHANNEL 003 · RPT 2 <em>read from radio</em></h3><div class=kv><span>Frequency</span><b>145.6000 MHz</b><span>Step</span>12.5 kHz<span>Shift</span>Minus, 0.600 MHz<span>Mode</span>FM<span>Reverse</span><i class=sw></i><span>Tone</span><i class=sw></i><span>CTCSS</span><div><i class="sw on"></i> 67.0 Hz</div><span>DCS</span><div><i class=sw></i> code 023</div><span>Lockout</span><i class=sw></i></div></div>
+<div class=card><h3>OTHER STORES</h3><div class=kv><span>Call channels</span>A: 145.500 · B: 433.500<span>Programmable VFO</span>9 band ranges<span>PM channels</span>5 (power-up memories)<span>DTMF memories</span>10 × 16 digits</div></div>
+<div class=card><div class=note><span class=warn>Careful:</span> writing a memory overwrites it at once on the radio. A real version would ask first and keep a backup copy of all 200 channels on disk.</div></div></div></div>
+
+<div class=page id=aprs style="grid-template-columns:1fr 380px;grid-template-rows:1fr 150px;gap:14px"><div class=card style="padding:0;grid-row:1/3;background:#0c1a22"><svg width=800 height=650 viewBox="0 0 800 650" style="position:absolute;left:0;top:0"><defs><pattern id=g width=60 height=60 patternUnits=userSpaceOnUse><path d="M60 0H0V60" fill=none stroke="#12303d" /></pattern></defs><rect width=800 height=650 fill=url(#g) /><path d="M0 500 C150 450 250 520 380 480 S600 360 700 390 S780 330 800 300" fill=none stroke="#173f52" stroke-width=14 opacity=.7 /><path d="M120 0 C160 150 220 260 330 340 S470 500 540 650" fill=none stroke="#1a3a2c" stroke-width=10 opacity=.6 />
+<g fill=none stroke="#2e7fb5" stroke-width=1.2 opacity=.7><circle cx=400 cy=320 r=70 /><circle cx=400 cy=320 r=140 /><circle cx=400 cy=320 r=210 /></g><g fill="#5ea3d4" font-size=11><text x=472 y=316>20 km</text><text x=542 y=316>40 km</text><text x=612 y=316>60 km</text></g>
+<g stroke="#e8c547" stroke-dasharray="4 4" fill=none stroke-width=1.3><path d="M260 220 L170 370 L400 320" /></g>
+<g font-size=12 fill="#dbe2ea"><circle cx=400 cy=320 r=9 fill="#3b82f6" stroke="#fff" stroke-width=2 /><text x=415 y=314 font-weight=700>M0OML</text>
+<g fill="#3ddc84"><circle cx=260 cy=220 r=6 /><circle cx=510 cy=180 r=6 /><circle cx=340 cy=440 r=6 /><circle cx=560 cy=420 r=6 /></g><text x=272 y=216>SAMPLE-1</text><text x=522 y=176>SAMPLE-2</text><text x=352 y=446>SAMPLE-3</text><text x=572 y=426>SAMPLE-4</text>
+<rect x=170 y=370 width=12 height=12 rx=2 fill="#e8c547" /><text x=186 y=381>DIGI</text><circle cx=700 cy=130 r=6 fill="#e8553b" /><text x=712 y=134>WX</text></g></svg>
+<div style="position:absolute;left:12px;bottom:12px;background:#171e27dd;border:1px solid #2b3a4d;border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.7"><span style="color:#3ddc84">●</span> station <span style="color:#e8c547">■</span> digipeater <span style="color:#e8553b">●</span> weather <span style="color:#3b82f6">●</span> me<br>Positions come from the radio's station list. The map is drawn by the app.</div></div>
+<div class=card><h3>STATION LIST <em>radio keeps 40 · LIST 01–40</em></h3><table><tr><th>CALL</th><th>ICON</th><th>DIST</th><th>TIME</th></tr><tr class=sel><td>SAMPLE-2</td><td>car</td><td>38 km</td><td>14:22</td></tr><tr><td>SAMPLE-1</td><td>house</td><td>22 km</td><td>14:21</td></tr><tr><td>SAMPLE-4</td><td>digi</td><td>47 km</td><td>14:17</td></tr><tr><td>SAMPLE-3</td><td>wx</td><td>29 km</td><td>14:13</td></tr></table>
+<div class=note style="margin-top:10px">Messages (64 chars max): SAMPLE-2 → "Tnx for the packet, 73" · Auto-reply <span class="sw on"></span></div></div>
+<div class=card><h3>MY BEACON <em>menus 3-1 … 3-N</em></h3><div class=kv style="grid-template-columns:90px 1fr;gap:4px 8px;font-size:12px"><span>Callsign</span>M0OML-7<span>Position</span>2 of 5 · "HOME"<span>Comment</span>In Service<span>Status text</span>1 of 5 (28 chars)<span>Send</span>Auto · every 10 min<span>Path</span>WIDE1-1,WIDE2-1 · 1200 bps</div></div></div>
+
+<div class=page id=sat style="grid-template-columns:380px minmax(0,1fr) 300px;gap:14px"><div class=card><h3>SATELLITE <em>FM voice only: the D700 has FM and AM, no SSB</em></h3><div style="margin-bottom:10px"><span class="chip on">SO-50</span><span class=chip>ISS</span><span class=chip>AO-91</span><span class="chip dis">AO-7</span><span class="chip dis">FO-29</span></div>
+<div class=kv style="grid-template-columns:100px 1fr"><span>Uplink (A)</span><b style="font-size:26px;font-weight:300">145.850 MHz</b><span>Downlink (B)</span><b style="font-size:26px;font-weight:300">436.795 MHz</b><span>Doppler on B</span><b class=warn>+9.4 kHz → 436.805</b><span>Tuning step</span>5 kHz (radio's smallest)<span>Uplink tone</span>CTCSS 67.0 Hz</div>
+<div style="margin:14px 0"><span class=btn>Preview Doppler</span><span class="btn o">Set up channels</span></div>
+<div class=note>The radio transmits on one band at a time (BC command) and the manual says nothing about full duplex, so receiving the downlink on B while sending on A is <span class=warn>untested</span>. Doppler retuning would be sent as frequency writes to band B in 5 kHz steps.</div></div>
+<div class=card><h3>PASS <em>sample, not a real prediction</em></h3><svg width=440 height=440 viewBox="0 0 470 470" style="display:block;margin:auto"><g fill=none stroke="#2b3547"><circle cx=235 cy=235 r=210 /><circle cx=235 cy=235 r=140 /><circle cx=235 cy=235 r=70 /><path d="M235 25V445M25 235H445" /></g><g fill="#8892a2" font-size=13><text x=229 y=18>N</text><text x=452 y=240>E</text><text x=229 y=462>S</text><text x=4 y=240>W</text></g><path d="M95 360 C140 230 230 110 330 70" fill=none stroke="#3b82f6" stroke-width=3 /><circle cx=95 cy=360 r=5 fill="#3ddc84" /><text x=105 y=378 fill="#3ddc84" font-size=12>AOS 14:31</text><circle cx=330 cy=70 r=5 fill="#e8553b" /><text x=270 y=60 fill="#e8553b" font-size=12>LOS 14:41</text><circle cx=205 cy=153 r=8 fill="#e8c547" /><text x=218 y=150 fill="#e8c547" font-size=12>max 62°</text></svg></div>
+<div class=card><h3>UPCOMING</h3><table><tr><th>SAT</th><th>AOS</th><th>MAX</th></tr><tr class=sel><td>SO-50</td><td>14:31</td><td>62°</td></tr><tr><td>ISS</td><td>15:58</td><td>28°</td></tr><tr><td>AO-91</td><td>16:20</td><td>41°</td></tr></table><div class=note style="margin-top:14px">Predictions would come from a TLE file (as Gpredict uses) and your locator IO92.</div></div></div>
+
+<div class=page id=scan style="grid-template-columns:1fr 300px;gap:14px"><div class=card><h3>VISUAL SCAN <em>shows the signal level of 31, 61, 91 or 181 channels around a frequency</em></h3><canvas id=cv width=860 height=430 style="width:100%;height:430px"></canvas><div class=note style="display:flex;justify-content:space-between;margin-top:6px"><span>144.750</span><span>centre 145.500</span><span>146.250</span></div></div>
+<div style="display:grid;gap:14px;align-content:start"><div class=card><h3>SETTINGS</h3><div class=kv><span>Mode</span>61 channels<span>Step</span>25 kHz<span>Band</span>A (2 m)<span>Peak</span><b class=warn>145.500 FM · busy</b></div></div><div class=card><div class=note>The radio does the scanning and reports one level per channel. The app only draws it. While a scan runs the radio is not receiving normally, and the real signal levels are coarse (the radio reports 0–7).</div></div></div></div>
+<div class=foot><span>Demo data only. Nothing here talks to a radio yet.</span><span class=sp></span><span>Link: RS-232 COM port, 9600 8N1 · menu 1-9-5</span></div>
+<script>
+const pages=['mem','aprs','sat','scan'];function show(t){pages.forEach(p=>{document.getElementById(p).classList.toggle('on',p==t)});document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.t==t))}
+document.querySelectorAll('.tab').forEach(e=>e.onclick=()=>show(e.dataset.t));show((location.hash||'#mem').slice(1));
+const c=document.getElementById('cv').getContext('2d');c.fillStyle='#12151a';c.fillRect(0,0,860,430);let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+const N=61;for(let i=0;i<N;i++){let v=Math.floor(r()*1.8);if(i==30)v=7;if(i==14)v=4;if(i==46)v=3;if(i==8)v=2;const w=860/N,h=v/7*390;c.fillStyle=i==30?'#e8c547':(v>=3?'#3ddc84':'#2b6e4a');c.fillRect(i*w+2,420-h-4,w-4,h+4)}
+c.strokeStyle='#2a3039';for(let y=0;y<=7;y++){c.beginPath();c.moveTo(0,420-y*55.7);c.lineTo(860,420-y*55.7);c.stroke()}
+</script>

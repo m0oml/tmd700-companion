@@ -1,0 +1,8 @@
+[package]
+name = "d700-core"
+version.workspace = true
+edition.workspace = true
+description = "Kenwood TM-D700 serial command model, parser and simulated radio. No I/O dependencies."
+
+[dependencies]
+thiserror = "2"
