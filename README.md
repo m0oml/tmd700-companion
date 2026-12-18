@@ -47,4 +47,4 @@ radio must be on a **dummy load** with the antenna disconnected. See ARCHITECTUR
 
 ## Licence
 
-None chosen yet. Add a `LICENSE` file before publishing.
+GNU General Public License v3.0 or later. See [LICENSE](LICENSE).

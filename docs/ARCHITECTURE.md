@@ -70,6 +70,7 @@ design (SAMPLE-1 etc.) is deliberately fake.
 
 ## Choices already made
 
+- Licence: GPL-3.0-or-later (chosen by the user).
 - Rust for the core and the app, Tauri for the window (the HTML design becomes the front end).
 - Static front end, no Node build step needed if it can be avoided (Tauri 2 can serve plain files).
 - The "radio panel" look was rejected by the user. Use the dark card style in `ui/design/`.
