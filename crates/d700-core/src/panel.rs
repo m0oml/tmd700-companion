@@ -65,7 +65,7 @@ pub enum Frame {
 
 /// Decode `001` / `1` style 0/1 payloads.
 fn payload_flag(p: &str) -> bool {
-    p.trim().chars().next().map_or(false, |c| c != '0')
+    p.trim().chars().next().is_some_and(|c| c != '0')
 }
 
 /// Parse the frequency payload, for example `"0145.500  "` or `"0 88.5"`: first character is a
