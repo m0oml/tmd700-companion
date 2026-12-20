@@ -261,3 +261,15 @@ Field `=` is a bitfield. The manual separates the **control band** (the band the
 - `@` is not the control band (it stayed 2 through all of this); its meaning is unknown. `0x88` is not band select: it cycles field `A` 0->1->2, most likely the [MHz] key (off, 1 MHz, 10 MHz steps).
 - Also from this round: after `81` and `82` the CALL key is ignored, which fits `81` = MNU (menu mode) and `82` = PM (the earlier run showed a `b0197000` frame). Not yet verified further.
 - Decoder: `PanelState::control_band()`, `tx_band()`, `Key::{ControlA, ControlB, TxBandA, TxBandB}`; `Key::BandSelect` was renamed `Key::Mhz` (guess). The live page has Control A/B and TX A/B buttons and CTRL/PTT markers.
+
+### Toggle-key cycles (2026-12-20): which fields each key flips
+Fresh wake per key, key pressed five times, full state after each press (frames listed are the ones the body sent after that press).
+- `81`: field `4` bit 8 toggles 0/8 each press (`48`, `40`, ...), plus a `P0 18` refresh. No menu text is sent, so `81` is probably not MNU.
+- `87`: field `4` bit 1 set and `P` becomes `<` (`P< 18`) on the first press; later presses did nothing in this run (they toggled it in an earlier two-press run). Possibly REV (`<` looks like a reverse marker), unconfirmed.
+- `97`: field `4` bit 2 toggles 0/2 each press.
+- `86`: `H` (band A) or `I` (band B), whichever is the control band, toggles `000`/`400`, with the control band's `R`/`N`/`P` frames refreshed. Scan sets `800` in the same field (`I800` seen), so the `H`/`I` pair holds per-band flag bits.
+- `8B`: field `5` toggles 0/2 (`50`/`52`).
+- `82`: field `2` toggles 0/2 (`20`/`22`); the first press also sends `b0197000`.
+- Per-band frame groups, from the dump order: band A = `X`, `H`, `R`, `N`, `P`; band B = `Y`, `I`, `S`, `O`, `P`, `Q` (the `P` after `N` is band A's). `P` shows things like `0   `, `0 18`, `< 18`.
+- No key produced any menu text. Menu navigation from the panel link is unproven: either MNU is a key not yet identified or the head draws the menu itself.
+- The names TONE, REV, MUTE, MHz, MNU, PM and F1-F6 cannot be assigned from these effects alone (no LCD to see). Plan: when the COM port works, set known features with the documented commands (tone on/off, CTCSS, DCS, reverse, shift, step, power, mute) and see which panel-link fields change.
