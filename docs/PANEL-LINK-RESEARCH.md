@@ -130,3 +130,11 @@ Panel CPU key inputs per the service manual (p.17): CALL, VFO, MR, PM, MENU, F (
 | 9F | none | unused | observed |
 
 Scans (93, 95) leave a stream of frequency frames every ~50 ms until stopped. They run on the radio, so they only stop when the head sends the stop key or the radio is power-cycled/slept. The `=` field takes several values (0, 2, 3, 7), which looks like a small state or mode number.
+
+### Sweep 3: codes A0..FE and knob frames (2026-12-20)
+Single-byte `XX 0D`, A0..FE, one session at 0.5 s: only these replied: A1 (`;1` `f` `2C`), A3 (`20` `Q0`), A4 (`f` `2I`), AD (`;2`), B0 (`2A`), B5 (`;1` `20` `Q0`), B6/B7/B8 (`Q0`), C2 (`;2`). Everything else in A0..FE was silent. `;2` seems to be a second beep type; `f` is a new field.
+
+Knob-style frames (`C0 hh 0D` etc. as in the V71 head, values are two ASCII hex digits):
+- `C0 30 30` -> `J1`, `C0 31 30` -> `J0`, `C0 33 46` -> `J1`; `C2 ..` gives the same with field `K`. So C0 is probably band A's squelch (J = band A busy/squelch-open flag), C2 band B's (K). The reply flips with the value, as a squelch threshold would.
+- `C1 ..` and `C3 ..`: no reply (probably band A/B volume, which acts inside the body and needs no state frame). `BF FF FF FF`: no reply.
+These are inferred from the replies only; no change in what the speaker did was observed (nobody was listening).
