@@ -1,0 +1,11 @@
+[package]
+name = "d700-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Serial back end for the TM-D700 panel (head) link: wake, heartbeat, state, keys. Linux only."
+
+[dependencies]
+d700-core = { path = "../d700-core" }
+libc = "0.2"
+thiserror = "2"
