@@ -19,7 +19,10 @@ pub enum Command {
     Id,
     Fq,
     GetBuf(Band),
-    SetBuf { band: Band, state: BandState },
+    SetBuf {
+        band: Band,
+        state: BandState,
+    },
     GetPower(Band),
     SetPower(Band, Power),
     GetVolume(Band),
@@ -34,7 +37,10 @@ pub enum Command {
     SetTnc(u8),
     /// Band control and TX band.
     GetBandControl,
-    SetBandControl { control: Band, tx: Band },
+    SetBandControl {
+        control: Band,
+        tx: Band,
+    },
     /// Start sending to the radio: AI 1 makes it report front-panel changes.
     AutoInfo(bool),
     /// Transmit now. Dangerous.
@@ -43,7 +49,10 @@ pub enum Command {
     /// 1750 Hz tone, transmits immediately. Dangerous.
     Tone1750(bool),
     /// Write a memory channel. Overwrites immediately. Dangerous.
-    WriteMemory { channel: u16, name: String },
+    WriteMemory {
+        channel: u16,
+        name: String,
+    },
     /// Master reset. Never expose in a UI without a double confirmation.
     MasterReset,
 }
@@ -54,8 +63,14 @@ impl Command {
         match self {
             Id | Fq | GetBuf(_) | GetPower(_) | GetVolume(_) | GetSquelch(_) | Busy(_)
             | SMeter(_) | Tnc | GetBandControl => Risk::Read,
-            SetBuf { .. } | SetPower(..) | SetVolume(..) | SetSquelch(..) | SetTnc(_)
-            | SetBandControl { .. } | AutoInfo(_) | Rx => Risk::Setting,
+            SetBuf { .. }
+            | SetPower(..)
+            | SetVolume(..)
+            | SetSquelch(..)
+            | SetTnc(_)
+            | SetBandControl { .. }
+            | AutoInfo(_)
+            | Rx => Risk::Setting,
             Tx(_) | Tone1750(_) | WriteMemory { .. } | MasterReset => Risk::Dangerous,
         }
     }
@@ -135,7 +150,11 @@ mod tests {
     fn encodes_documented_forms() {
         assert_eq!(Command::SetPower(Band::B, Power::Low).encode(), "PC 1,2");
         assert_eq!(
-            Command::SetBandControl { control: Band::A, tx: Band::A }.encode(),
+            Command::SetBandControl {
+                control: Band::A,
+                tx: Band::A
+            }
+            .encode(),
             "BC 0,0"
         );
         assert_eq!(Command::SetVolume(Band::A, 0x20).encode(), "AG 0,20");

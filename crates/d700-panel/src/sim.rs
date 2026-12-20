@@ -7,7 +7,8 @@ use std::io;
 use std::time::Duration;
 
 /// A real start-up dump, trimmed to the interesting frames.
-pub const DUMP: &[u8] = b"01\r;2\rdHELLO !!\rR0        \rN0145.500  \rP0   \rS0        \rO0433.500  \rQ0   \r";
+pub const DUMP: &[u8] =
+    b"01\r;2\rdHELLO !!\rR0        \rN0145.500  \rP0   \rS0        \rO0433.500  \rQ0   \r";
 
 #[derive(PartialEq)]
 enum Mode {
@@ -68,9 +69,11 @@ impl SimBody {
             (Mode::Awake, [0x85]) => self.out.extend(b";1\rR0CALL    \rF1\r".iter()),
             (Mode::Awake, [0x93]) => self.out.extend(b";1\rI800\r".iter()),
             (Mode::Awake, [0x94]) => self.out.extend(b";1\rI000\r".iter()),
-            (Mode::Awake, [0xC0, a, b]) => {
-                self.out.extend(if *a == b'0' && *b == b'0' { b"J1\r".iter() } else { b"J0\r".iter() })
-            }
+            (Mode::Awake, [0xC0, a, b]) => self.out.extend(if *a == b'0' && *b == b'0' {
+                b"J1\r".iter()
+            } else {
+                b"J0\r".iter()
+            }),
             _ => {}
         }
     }

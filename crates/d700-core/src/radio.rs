@@ -48,7 +48,11 @@ pub enum Reply {
 pub trait Radio {
     /// Send one command. The default rule is enforced here: dangerous commands are refused
     /// unless a [`Confirmation`] is passed.
-    fn execute(&mut self, cmd: &Command, confirm: Option<Confirmation>) -> Result<Reply, RadioError> {
+    fn execute(
+        &mut self,
+        cmd: &Command,
+        confirm: Option<Confirmation>,
+    ) -> Result<Reply, RadioError> {
         if cmd.risk() == Risk::Dangerous && confirm.is_none() {
             return Err(RadioError::NeedsConfirmation(cmd.encode()));
         }

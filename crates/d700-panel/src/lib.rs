@@ -54,7 +54,13 @@ pub struct PanelLink<T: Transport> {
 
 impl<T: Transport> PanelLink<T> {
     pub fn new(t: T) -> Self {
-        PanelLink { t, buf: vec![], state: PanelState::default(), volume_limit: DEFAULT_VOLUME_LIMIT, answering: true }
+        PanelLink {
+            t,
+            buf: vec![],
+            state: PanelState::default(),
+            volume_limit: DEFAULT_VOLUME_LIMIT,
+            answering: true,
+        }
     }
 
     pub fn state(&self) -> &PanelState {
@@ -78,13 +84,15 @@ impl<T: Transport> PanelLink<T> {
         let mut chunk = [0u8; 256];
         loop {
             let left = end.saturating_sub(self.t.now());
-            let n = self.t.read(&mut chunk, left.min(Duration::from_millis(20)))?;
+            let n = self
+                .t
+                .read(&mut chunk, left.min(Duration::from_millis(20)))?;
             self.buf.extend_from_slice(&chunk[..n]);
             let (frames, used) = panel::split_frames(&self.buf);
             self.buf.drain(..used);
             for raw in frames {
                 let f = panel::parse_frame(&raw);
-                if self.state.apply(&f) && self.answering {
+                if self.state.apply_bytes(&raw) && self.answering {
                     self.t.write_all(&panel::PING)?;
                 }
                 seen.push(f);
@@ -137,7 +145,8 @@ impl<T: Transport> PanelLink<T> {
 
     /// Volume, clamped to the limit. Which channel is which band is not known yet.
     pub fn set_volume(&mut self, channel: VolumeChannel, level: u8) -> Result<(), PanelError> {
-        self.t.write_all(&panel::volume_frame(channel, level.min(self.volume_limit)))?;
+        self.t
+            .write_all(&panel::volume_frame(channel, level.min(self.volume_limit)))?;
         Ok(())
     }
 }
@@ -168,10 +177,14 @@ impl PanelHandle {
         self.tx.send(Cmd::Key(key)).map_err(|_| PanelError::Stopped)
     }
     pub fn set_squelch(&self, band: Band, level: u8) -> Result<(), PanelError> {
-        self.tx.send(Cmd::Squelch(band, level)).map_err(|_| PanelError::Stopped)
+        self.tx
+            .send(Cmd::Squelch(band, level))
+            .map_err(|_| PanelError::Stopped)
     }
     pub fn set_volume(&self, channel: VolumeChannel, level: u8) -> Result<(), PanelError> {
-        self.tx.send(Cmd::Volume(channel, level)).map_err(|_| PanelError::Stopped)
+        self.tx
+            .send(Cmd::Volume(channel, level))
+            .map_err(|_| PanelError::Stopped)
     }
     pub fn stop(mut self) {
         self.shutdown();
@@ -214,7 +227,11 @@ impl<T: Transport + Send + 'static> PanelLink<T> {
             }
             *shared.lock().unwrap() = self.state.clone();
         });
-        Ok(PanelHandle { tx, state, join: Some(join) })
+        Ok(PanelHandle {
+            tx,
+            state,
+            join: Some(join),
+        })
     }
 }
 
@@ -285,7 +302,8 @@ mod tests {
         l.wake().unwrap();
         l.set_volume(VolumeChannel::C1, 0x3F).unwrap();
         assert_eq!(l.transport().written.last().unwrap(), b"\xC118\r");
-        l.send_raw(b"\x8D\r", Confirmation::user_confirmed()).unwrap();
+        l.send_raw(b"\x8D\r", Confirmation::user_confirmed())
+            .unwrap();
         assert_eq!(l.transport().written.last().unwrap(), b"\x8D\r");
     }
 
@@ -294,9 +312,13 @@ mod tests {
         let mut l = PanelLink::new(SimBody::new());
         l.wake().unwrap();
         let before = l.transport().written.len();
-        assert!(matches!(l.press(Key::Code(0x8D)), Err(PanelError::NeedsConfirmation)));
+        assert!(matches!(
+            l.press(Key::Code(0x8D)),
+            Err(PanelError::NeedsConfirmation)
+        ));
         assert_eq!(l.transport().written.len(), before);
-        l.press_unnamed(0x8D, Confirmation::user_confirmed()).unwrap();
+        l.press_unnamed(0x8D, Confirmation::user_confirmed())
+            .unwrap();
         assert_eq!(l.transport().written.last().unwrap(), b"\x8D\r");
     }
 

@@ -8,7 +8,8 @@
 //! followed by an ASCII payload. `FF` alone is the heartbeat ping, which the head must answer
 //! with `FF 0D`.
 
-use crate::model::Band;
+use crate::model::{Band, Power};
+use std::collections::BTreeMap;
 
 pub const BAUD: u32 = 57_600;
 pub const CR: u8 = 0x0D;
@@ -59,6 +60,9 @@ pub enum Frame {
     Function(bool),
     /// `@`: active band (likely): 1 = A, 2 = B.
     ActiveBand(u8),
+    /// `C`: transmit power level of the control band (likely): 0 High, 1 Medium, 2 Low. The key
+    /// `0x8A` cycles it 0 -> 1 -> 2, like the LOW key.
+    PowerLevel(Power),
     /// Any other frame: command character and raw payload. Most of the dump is still undecoded.
     Other { code: char, payload: String },
 }
@@ -87,18 +91,34 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
     }
     let code = bytes[0] as char;
     let payload: String = bytes[1..].iter().map(|&b| b as char).collect();
-    let other = || Frame::Other { code, payload: payload.clone() };
+    let other = || Frame::Other {
+        code,
+        payload: payload.clone(),
+    };
     match code {
-        ';' => payload.trim().parse().map(Frame::Beep).unwrap_or_else(|_| other()),
+        ';' => payload
+            .trim()
+            .parse()
+            .map(Frame::Beep)
+            .unwrap_or_else(|_| other()),
         'd' => Frame::PowerOnMessage(payload.clone()),
         'N' | 'O' => {
             let band = if code == 'N' { Band::A } else { Band::B };
-            parse_freq(&payload).map_or_else(other, |(flag, hz)| Frame::Frequency { band, hz, flag })
+            parse_freq(&payload).map_or_else(other, |(flag, hz)| Frame::Frequency {
+                band,
+                hz,
+                flag,
+            })
         }
         'R' | 'S' => {
             let band = if code == 'R' { Band::A } else { Band::B };
             // First payload character is a flag, the rest is the 8-character text.
-            let text: String = payload.chars().skip(1).collect::<String>().trim_end().to_string();
+            let text: String = payload
+                .chars()
+                .skip(1)
+                .collect::<String>()
+                .trim_end()
+                .to_string();
             Frame::BandText { band, text }
         }
         'J' | 'K' => Frame::SquelchOpen {
@@ -107,7 +127,12 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
         },
         'I' => Frame::Scan(payload.clone()),
         'F' => Frame::Function(payload_flag(&payload)),
-        '@' => payload.trim().parse().map(Frame::ActiveBand).unwrap_or_else(|_| other()),
+        '@' => payload
+            .trim()
+            .parse()
+            .map(Frame::ActiveBand)
+            .unwrap_or_else(|_| other()),
+        'C' => Power::from_digit(payload.trim()).map_or_else(other, Frame::PowerLevel),
         _ => other(),
     }
 }
@@ -122,6 +147,8 @@ pub enum Key {
     BandSelect,
     /// `0x89`: likely the F (function) key.
     Function,
+    /// `0x8A`: likely the LOW key (cycles transmit power High, Medium, Low).
+    Low,
     /// `0x93` / `0x95`: start a band B scan / call scan (receive only). `0x94` / `0x96` clear it.
     ScanStart,
     ScanStop,
@@ -135,6 +162,7 @@ impl Key {
             Key::Call => 0x85,
             Key::BandSelect => 0x88,
             Key::Function => 0x89,
+            Key::Low => 0x8A,
             Key::ScanStart => 0x93,
             Key::ScanStop => 0x94,
             Key::Code(c) => c,
@@ -191,11 +219,34 @@ pub struct PanelState {
     pub scanning: Option<bool>,
     pub function: Option<bool>,
     pub active_band: Option<u8>,
+    pub power: Option<Power>,
+    /// Latest raw payload of every state frame, keyed by its command character. Lets a UI show fields
+    /// we have not decoded. Bitfield-like ones seen so far: `4` (bits 1, 2, 8 toggled by keys 87,
+    /// 97, 81), `5` (2/0, key 8B), `2` (0/2, key 82), `=` (3-bit mode, keys 8C-8E, 9D, 9E) and
+    /// `A` (0/1/2, key 88; also 83/84), all unnamed so far.
+    pub fields: BTreeMap<char, String>,
     pub beeps: u32,
     pub pings: u32,
 }
 
 impl PanelState {
+    /// Decode one raw frame (CR removed), remember its raw payload and fold it in.
+    /// Returns `true` if a heartbeat answer is due.
+    pub fn apply_bytes(&mut self, raw: &[u8]) -> bool {
+        if let Some(&c) = raw.first() {
+            if c != 0xFF && c != b';' {
+                let payload: String = raw[1..].iter().map(|&b| b as char).collect();
+                self.fields.insert(c as char, payload);
+            }
+        }
+        self.apply(&parse_frame(raw))
+    }
+
+    /// A stored field's payload read as one hexadecimal number, for the bitfield-like fields.
+    pub fn field_bits(&self, code: char) -> Option<u32> {
+        u32::from_str_radix(self.fields.get(&code)?.trim(), 16).ok()
+    }
+
     /// Fold one frame in. Returns `true` if a pinged heartbeat answer is due.
     pub fn apply(&mut self, frame: &Frame) -> bool {
         match frame {
@@ -205,15 +256,32 @@ impl PanelState {
             }
             Frame::Beep(_) => self.beeps += 1,
             Frame::PowerOnMessage(m) => self.power_on_message = Some(m.trim_end().to_string()),
-            Frame::Frequency { band: Band::A, hz, .. } => self.freq_a_hz = Some(*hz),
-            Frame::Frequency { band: Band::B, hz, .. } => self.freq_b_hz = Some(*hz),
-            Frame::BandText { band: Band::A, text } => self.text_a = Some(text.clone()),
-            Frame::BandText { band: Band::B, text } => self.text_b = Some(text.clone()),
-            Frame::SquelchOpen { band: Band::A, open } => self.squelch_open_a = Some(*open),
-            Frame::SquelchOpen { band: Band::B, open } => self.squelch_open_b = Some(*open),
+            Frame::Frequency {
+                band: Band::A, hz, ..
+            } => self.freq_a_hz = Some(*hz),
+            Frame::Frequency {
+                band: Band::B, hz, ..
+            } => self.freq_b_hz = Some(*hz),
+            Frame::BandText {
+                band: Band::A,
+                text,
+            } => self.text_a = Some(text.clone()),
+            Frame::BandText {
+                band: Band::B,
+                text,
+            } => self.text_b = Some(text.clone()),
+            Frame::SquelchOpen {
+                band: Band::A,
+                open,
+            } => self.squelch_open_a = Some(*open),
+            Frame::SquelchOpen {
+                band: Band::B,
+                open,
+            } => self.squelch_open_b = Some(*open),
             Frame::Scan(p) => self.scanning = Some(p.trim() != "000" && !p.trim().is_empty()),
             Frame::Function(f) => self.function = Some(*f),
             Frame::ActiveBand(b) => self.active_band = Some(*b),
+            Frame::PowerLevel(p) => self.power = Some(*p),
             Frame::WakeAck | Frame::Other { .. } => {}
         }
         false
@@ -259,24 +327,66 @@ mod tests {
     fn decodes_frequencies_seen_on_the_radio() {
         assert_eq!(
             parse_frame(b"N0 88.5"),
-            Frame::Frequency { band: Band::A, hz: 88_500_000, flag: '0' }
+            Frame::Frequency {
+                band: Band::A,
+                hz: 88_500_000,
+                flag: '0'
+            }
         );
         assert_eq!(
             parse_frame(b"O0432.325  "),
-            Frame::Frequency { band: Band::B, hz: 432_325_000, flag: '0' }
+            Frame::Frequency {
+                band: Band::B,
+                hz: 432_325_000,
+                flag: '0'
+            }
         );
     }
 
     #[test]
     fn decodes_flags_and_text() {
-        assert_eq!(parse_frame(b"R0CALL    "), Frame::BandText { band: Band::A, text: "CALL".into() });
-        assert_eq!(parse_frame(b"J1"), Frame::SquelchOpen { band: Band::A, open: true });
-        assert_eq!(parse_frame(b"K0"), Frame::SquelchOpen { band: Band::B, open: false });
+        assert_eq!(
+            parse_frame(b"R0CALL    "),
+            Frame::BandText {
+                band: Band::A,
+                text: "CALL".into()
+            }
+        );
+        assert_eq!(
+            parse_frame(b"J1"),
+            Frame::SquelchOpen {
+                band: Band::A,
+                open: true
+            }
+        );
+        assert_eq!(
+            parse_frame(b"K0"),
+            Frame::SquelchOpen {
+                band: Band::B,
+                open: false
+            }
+        );
         assert_eq!(parse_frame(b"F1"), Frame::Function(true));
         assert_eq!(parse_frame(b"@2"), Frame::ActiveBand(2));
         assert_eq!(parse_frame(b";1"), Frame::Beep(1));
         assert_eq!(parse_frame(b""), Frame::WakeAck);
         assert_eq!(parse_frame(&[0xFF]), Frame::Ping);
+    }
+
+    #[test]
+    fn power_level_and_raw_fields_are_kept() {
+        let mut st = PanelState::default();
+        for f in [&b"C1"[..], b"40", b"=7", b"A2", b"R0CALL    "] {
+            st.apply_bytes(f);
+        }
+        assert_eq!(st.power, Some(Power::Medium));
+        assert_eq!(st.field_bits('4'), Some(0));
+        assert_eq!(st.field_bits('='), Some(7));
+        assert_eq!(st.fields.get(&'A').map(String::as_str), Some("2"));
+        assert_eq!(st.text_a.as_deref(), Some("CALL"));
+        st.apply_bytes(b"C2");
+        assert_eq!(st.power, Some(Power::Low));
+        assert_eq!(Key::Low.frame(), [0x8A, 0x0D]);
     }
 
     #[test]
@@ -290,8 +400,20 @@ mod tests {
 
     #[test]
     fn unknown_frames_are_kept_not_dropped() {
-        assert_eq!(parse_frame(b"b0161000"), Frame::Other { code: 'b', payload: "0161000".into() });
-        assert_eq!(parse_frame(b"N0nonsense"), Frame::Other { code: 'N', payload: "0nonsense".into() });
+        assert_eq!(
+            parse_frame(b"b0161000"),
+            Frame::Other {
+                code: 'b',
+                payload: "0161000".into()
+            }
+        );
+        assert_eq!(
+            parse_frame(b"N0nonsense"),
+            Frame::Other {
+                code: 'N',
+                payload: "0nonsense".into()
+            }
+        );
     }
 
     #[test]

@@ -43,7 +43,7 @@ fn opt_str(v: &Option<String>) -> String {
 
 pub fn state_json(s: &PanelState) -> String {
     format!(
-        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"active_band\":{},\"beeps\":{},\"pings\":{}}}",
+        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"active_band\":{},\"power\":{},\"beeps\":{},\"pings\":{}}}",
         opt_str(&s.power_on_message),
         opt(s.freq_a_hz),
         opt(s.freq_b_hz),
@@ -54,6 +54,7 @@ pub fn state_json(s: &PanelState) -> String {
         opt(s.scanning),
         opt(s.function),
         opt(s.active_band),
+        s.power.map_or("null".into(), |p| format!("\"{p:?}\"")),
         s.beeps,
         s.pings
     )
@@ -64,18 +65,41 @@ fn host_ok(host: &str, port: u16) -> bool {
 }
 
 /// Route one request. `host` and `x_d700` are the header values (empty if absent).
-pub fn route(h: &PanelHandle, method: &str, path: &str, host: &str, x_d700: &str, port: u16) -> Response {
-    let text = |status, body: &str| Response { status, content_type: "text/plain; charset=utf-8", body: body.into() };
+pub fn route(
+    h: &PanelHandle,
+    method: &str,
+    path: &str,
+    host: &str,
+    x_d700: &str,
+    port: u16,
+) -> Response {
+    let text = |status, body: &str| Response {
+        status,
+        content_type: "text/plain; charset=utf-8",
+        body: body.into(),
+    };
     if !host_ok(host, port) {
         return text(403, "bad host");
     }
     match (method, path) {
         ("GET", "/") => {
             let page = PAGE.replace("</body>", &format!("<script>{LIVE_JS}</script></body>"));
-            let page = if page.contains(LIVE_JS) { page } else { format!("{PAGE}<script>{LIVE_JS}</script>") };
-            Response { status: 200, content_type: "text/html; charset=utf-8", body: page }
+            let page = if page.contains(LIVE_JS) {
+                page
+            } else {
+                format!("{PAGE}<script>{LIVE_JS}</script>")
+            };
+            Response {
+                status: 200,
+                content_type: "text/html; charset=utf-8",
+                body: page,
+            }
         }
-        ("GET", "/state") => Response { status: 200, content_type: "application/json", body: state_json(&h.state()) },
+        ("GET", "/state") => Response {
+            status: 200,
+            content_type: "application/json",
+            body: state_json(&h.state()),
+        },
         ("POST", p) if p.starts_with("/key/") => {
             if x_d700 != "1" {
                 return text(403, "missing X-D700 header");
@@ -130,15 +154,27 @@ mod tests {
     #[test]
     fn wrong_host_and_missing_header_are_refused() {
         let h = handle();
-        assert_eq!(route(&h, "GET", "/state", "evil.example:8700", "", 8700).status, 403);
-        assert_eq!(route(&h, "POST", "/key/call", "127.0.0.1:8700", "", 8700).status, 403);
-        assert_eq!(route(&h, "POST", "/key/0x8d", "127.0.0.1:8700", "1", 8700).status, 404);
+        assert_eq!(
+            route(&h, "GET", "/state", "evil.example:8700", "", 8700).status,
+            403
+        );
+        assert_eq!(
+            route(&h, "POST", "/key/call", "127.0.0.1:8700", "", 8700).status,
+            403
+        );
+        assert_eq!(
+            route(&h, "POST", "/key/0x8d", "127.0.0.1:8700", "1", 8700).status,
+            404
+        );
     }
 
     #[test]
     fn a_named_key_press_reaches_the_radio() {
         let h = handle();
-        assert_eq!(route(&h, "POST", "/key/call", "127.0.0.1:8700", "1", 8700).status, 200);
+        assert_eq!(
+            route(&h, "POST", "/key/call", "127.0.0.1:8700", "1", 8700).status,
+            200
+        );
         std::thread::sleep(Duration::from_millis(300));
         let r = route(&h, "GET", "/state", "127.0.0.1:8700", "", 8700);
         assert!(r.body.contains("\"text_a\":\"CALL\""), "{}", r.body);

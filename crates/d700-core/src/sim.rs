@@ -69,7 +69,11 @@ impl Radio for SimRadio {
                 self.bands[Self::i(*band)] = state.clone();
                 Reply::Ack
             }
-            Fq => Reply::Raw(format!("FQ {},{}", freq11(self.bands[Self::i(self.control)].freq_hz), self.bands[Self::i(self.control)].step_index)),
+            Fq => Reply::Raw(format!(
+                "FQ {},{}",
+                freq11(self.bands[Self::i(self.control)].freq_hz),
+                self.bands[Self::i(self.control)].step_index
+            )),
             GetPower(b) => Reply::Power(*b, self.power[Self::i(*b)]),
             SetPower(b, p) => {
                 self.power[Self::i(*b)] = *p;
@@ -92,7 +96,10 @@ impl Radio for SimRadio {
                 self.tnc = *n;
                 Reply::Ack
             }
-            GetBandControl => Reply::BandControl { control: self.control, tx: self.tx },
+            GetBandControl => Reply::BandControl {
+                control: self.control,
+                tx: self.tx,
+            },
             SetBandControl { control, tx } => {
                 self.control = *control;
                 self.tx = *tx;
@@ -128,7 +135,8 @@ mod tests {
     #[test]
     fn confirmed_tx_works_and_rx_stops_it() {
         let mut r = SimRadio::default();
-        r.execute(&Command::Tx(Band::A), Some(Confirmation::user_confirmed())).unwrap();
+        r.execute(&Command::Tx(Band::A), Some(Confirmation::user_confirmed()))
+            .unwrap();
         assert!(r.is_transmitting());
         r.execute(&Command::Rx, None).unwrap();
         assert!(!r.is_transmitting());
@@ -137,7 +145,11 @@ mod tests {
     #[test]
     fn settings_round_trip() {
         let mut r = SimRadio::default();
-        r.execute(&Command::SetPower(Band::A, Power::Low), None).unwrap();
-        assert_eq!(r.execute(&Command::GetPower(Band::A), None).unwrap(), Reply::Power(Band::A, Power::Low));
+        r.execute(&Command::SetPower(Band::A, Power::Low), None)
+            .unwrap();
+        assert_eq!(
+            r.execute(&Command::GetPower(Band::A), None).unwrap(),
+            Reply::Power(Band::A, Power::Low)
+        );
     }
 }

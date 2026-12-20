@@ -3,7 +3,13 @@ use d700_core::{sim::SimRadio, Band, Command, Radio};
 
 fn main() {
     let mut radio = SimRadio::default();
-    for cmd in [Command::Id, Command::GetBuf(Band::A), Command::GetBuf(Band::B), Command::SMeter(Band::A), Command::Tnc] {
+    for cmd in [
+        Command::Id,
+        Command::GetBuf(Band::A),
+        Command::GetBuf(Band::B),
+        Command::SMeter(Band::A),
+        Command::Tnc,
+    ] {
         println!("-> {}", cmd.encode());
         println!("<- {:?}", radio.execute(&cmd, None).unwrap());
     }

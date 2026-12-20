@@ -8,7 +8,9 @@ use std::time::Duration;
 fn main() {
     let mut a = std::env::args().skip(1);
     let port = a.next().unwrap_or_else(|| {
-        eprintln!("usage: panel_status <port> [seconds]   (the 5 V panel adapter, NOT the RS-232 one)");
+        eprintln!(
+            "usage: panel_status <port> [seconds]   (the 5 V panel adapter, NOT the RS-232 one)"
+        );
         std::process::exit(2)
     });
     let secs: u64 = a.next().and_then(|s| s.parse().ok()).unwrap_or(15);
@@ -20,7 +22,13 @@ fn main() {
         std::process::exit(1);
     }
     let s = link.state().clone();
-    println!("awake. message {:?}, A {:?} Hz, B {:?} Hz", s.power_on_message, s.freq_a_hz, s.freq_b_hz);
+    println!(
+        "awake. message {:?}, A {:?} Hz, B {:?} Hz",
+        s.power_on_message, s.freq_a_hz, s.freq_b_hz
+    );
     link.pump(Duration::from_secs(secs)).expect("pump");
-    println!("pings answered: {}. stopping, the radio will drop to standby.", link.state().pings);
+    println!(
+        "pings answered: {}. stopping, the radio will drop to standby.",
+        link.state().pings
+    );
 }

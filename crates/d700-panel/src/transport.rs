@@ -27,7 +27,12 @@ impl SerialTransport {
             38400 => libc::B38400,
             57600 => libc::B57600,
             115200 => libc::B115200,
-            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "unsupported baud rate")),
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "unsupported baud rate",
+                ))
+            }
         };
         let c = std::ffi::CString::new(path).map_err(|_| io::ErrorKind::InvalidInput)?;
         // SAFETY: plain libc calls on a descriptor we own; the termios struct is zeroed before use.
@@ -52,7 +57,10 @@ impl SerialTransport {
                 return Err(io::Error::last_os_error());
             }
             libc::tcflush(fd.as_raw_fd(), libc::TCIOFLUSH);
-            Ok(SerialTransport { fd, start: Instant::now() })
+            Ok(SerialTransport {
+                fd,
+                start: Instant::now(),
+            })
         }
     }
 }
@@ -62,7 +70,13 @@ impl Transport for SerialTransport {
         let mut off = 0;
         while off < data.len() {
             // SAFETY: writing from a valid slice to our own descriptor.
-            let n = unsafe { libc::write(self.fd.as_raw_fd(), data[off..].as_ptr().cast(), data.len() - off) };
+            let n = unsafe {
+                libc::write(
+                    self.fd.as_raw_fd(),
+                    data[off..].as_ptr().cast(),
+                    data.len() - off,
+                )
+            };
             if n < 0 {
                 let e = io::Error::last_os_error();
                 if e.kind() == io::ErrorKind::WouldBlock {
@@ -77,13 +91,21 @@ impl Transport for SerialTransport {
     }
 
     fn read(&mut self, buf: &mut [u8], timeout: Duration) -> io::Result<usize> {
-        let mut p = libc::pollfd { fd: self.fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        let mut p = libc::pollfd {
+            fd: self.fd.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
         // SAFETY: poll on one valid pollfd, then read into a valid buffer.
         unsafe {
             let r = libc::poll(&mut p, 1, timeout.as_millis().min(i32::MAX as u128) as i32);
             if r < 0 {
                 let e = io::Error::last_os_error();
-                return if e.kind() == io::ErrorKind::Interrupted { Ok(0) } else { Err(e) };
+                return if e.kind() == io::ErrorKind::Interrupted {
+                    Ok(0)
+                } else {
+                    Err(e)
+                };
             }
             if r == 0 {
                 return Ok(0);
@@ -91,7 +113,11 @@ impl Transport for SerialTransport {
             let n = libc::read(self.fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len());
             if n < 0 {
                 let e = io::Error::last_os_error();
-                return if e.kind() == io::ErrorKind::WouldBlock { Ok(0) } else { Err(e) };
+                return if e.kind() == io::ErrorKind::WouldBlock {
+                    Ok(0)
+                } else {
+                    Err(e)
+                };
             }
             Ok(n as usize)
         }

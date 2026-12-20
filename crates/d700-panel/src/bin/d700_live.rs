@@ -32,7 +32,10 @@ fn main() {
             continue;
         }
         let mut it = line.split_whitespace();
-        let (method, path) = (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string());
+        let (method, path) = (
+            it.next().unwrap_or("").to_string(),
+            it.next().unwrap_or("").to_string(),
+        );
         let (mut host, mut x) = (String::new(), String::new());
         loop {
             let mut h = String::new();
@@ -54,6 +57,8 @@ fn main() {
             resp.status, resp.content_type, resp.body.len()
         );
         let mut s = &stream;
-        let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(resp.body.as_bytes()));
+        let _ = s
+            .write_all(head.as_bytes())
+            .and_then(|_| s.write_all(resp.body.as_bytes()));
     }
 }

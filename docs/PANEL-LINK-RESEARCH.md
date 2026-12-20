@@ -214,3 +214,25 @@ Not tried: multi-byte frames longer than lead+2 bytes, a key press followed by t
 - RC-2000 (the TS-2000's remote panel): same panel CPU family (IC4 with TXD0/RXD0 through a TC4S81F buffer, INT1/INT0 for the rotary encoder, parallel LCD), so its head link is electrically the same design as the D700's. The manual contains no serial format, baud rate or key codes.
 - It states that the key inputs are polled by the panel CPU, the rotary encoder is wired directly to the CPU, and the volume/squelch controls are read through the CPU's A/D ports and "transferred to the main unit". That fits the `C0`..`C3` frames being potentiometer readings (00..3F range seen), and means the encoder is turned into some other serial message by the panel CPU, whose format is only knowable from a head capture.
 - The TMD700A groups.io group (3770 topics, about 20 new topics a year, repairs and parts) shows no protocol discussion. Not a source for this.
+
+### State-field decoding, round 1 (2026-12-20)
+Method: fresh wake per key, volume muted, each key pressed twice, every changed field recorded (script kept in the session notes, data summarised here). `;` is the beep (`;2` in the dump, `;1` once a key is pressed).
+
+| Key | Field change (press 1, press 2) | Reading | Confidence |
+|---|---|---|---|
+| `8A` | `C` 0->1, then 1->2 | LOW key; `C` is the transmit power level (0 High, 1 Medium, 2 Low; matches the manual's LOW key and the COM `PC` values) | likely |
+| `81` | `4` 0->8, then 8->0 | toggles bit 8 of field `4` (an indicator bit) | observed |
+| `87` | `4` 0->1, then 1->0 | toggles bit 1 of `4` | observed |
+| `97` | `4` 0->2, then 2->0 | toggles bit 2 of `4` | observed |
+| `82` | `2` 0->2, then 2->0; first press also sends `b0197000` | toggles bit 2 of `2` | observed |
+| `8B` | `5` 2->0, then 0->2 | toggles a flag in `5` | observed |
+| `8D`, `8E` | `=` 7->4 and 4->7 | toggle a bit pair of the `=` mode field | observed |
+| `9D`, `9E` | `=` 7->3 and 3->7 | toggle another bit of `=` | observed |
+| `88` | `A` 0->1, then 1->2 | cycles a three-state field `A` (mode? VFO/MR/CALL?) | guess |
+| `83` / `84` | `A` 0->1 with band B text CALL->blank and 430.000->439.450; `84` reverses | switches band B between its CALL channel and a stored VFO frequency | observed |
+| `85` | `S` text toggles `CALL` | CALL key | likely |
+| `86` | none in this state (earlier `I` 000->400) | unknown | guess |
+| `8C`, `8F`, `99`, `A4`, `B5` | none or only noise | unknown | observed |
+| `A1`, `A3`, `A4` | `2` takes a letter value (`C`, `B`, `I`), new empty `f` frame | unknown | observed |
+
+Bit meanings for `4`, `5`, `2`, `=` and `A` are not named: the keys' labels are not known and nothing here is displayed text. `d700-core::panel::PanelState` now keeps the raw payload of every field (`fields`) and decodes `C` as the power level (`Frame::PowerLevel`, `Key::Low`), so a UI can show what is decoded and expose the rest.
