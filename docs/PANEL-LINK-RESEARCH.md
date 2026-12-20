@@ -243,3 +243,21 @@ Trace: fresh wake, one key at a time, full state printed (band texts, frequencie
 - **Likely names, in the panel CPU's key-list order (CALL, VFO, MR ...):** `85` CALL, `83` VFO, `84` MR, `8A` LOW. VFO and MR are guesses from the frequency and the `A` flag.
 - **Unresolved:** which band is the control band. In this state `@` stays 1 and band A's text stays `CALL` (144.000), while every key acts on the `S`/`O` band. In earlier runs `@` changed to 2 after keys `84` and `88`. 13 other key codes were tried (81, 82, 86, 87, 8B-8F, 97, 99, 9D, 9E): none made the keys act on the `R`/`N` band. The `S`/`O` frames may belong to the control band whichever it is, in which case "band A/B" in the decoder is a naming guess; this needs a test with a known state on both bands.
 - `d700-core::panel::Key` gains `Vfo` (0x83) and `Mr` (0x84), documented as guesses. They are not wired into the live page's buttons.
+
+### Control band and TX band solved (2026-12-20)
+Field `=` is a bitfield. The manual separates the **control band** (the band the front-panel keys act on, chosen with [CTRL], shown as "Ctrl") from the **TX band** (chosen with the left/right [BAND SEL], shown as "PTT"). Tested by pressing keys and then CALL (`85`) and seeing which band's text toggled:
+
+| `=` value | CALL acted on | Meaning |
+|---|---|---|
+| 7 | band B | control B, TX B |
+| 4 | band A | control A, TX B |
+| 3 | band B | control B, TX A |
+| 0 | band A | control A, TX A |
+
+- Low two bits (value 3): control band, 0 = A, 3 = B. Key `8D` clears them (control A), key `8E` sets them (control B).
+- Bit value 4: TX band, set = B. Key `9D` clears it (TX A, left [BAND SEL]), key `9E` sets it (TX B, right [BAND SEL]).
+- Transitions seen: 7 -8D-> 4 -8E-> 7 -9D-> 3 -9E-> 7; 4 -9D-> 0 -8E-> 3.
+- Confirmed in the live page against the real radio: clicking Control A moved the `CTRL` marker to band A, clicking TX A moved `PTT` to band A.
+- `@` is not the control band (it stayed 2 through all of this); its meaning is unknown. `0x88` is not band select: it cycles field `A` 0->1->2, most likely the [MHz] key (off, 1 MHz, 10 MHz steps).
+- Also from this round: after `81` and `82` the CALL key is ignored, which fits `81` = MNU (menu mode) and `82` = PM (the earlier run showed a `b0197000` frame). Not yet verified further.
+- Decoder: `PanelState::control_band()`, `tx_band()`, `Key::{ControlA, ControlB, TxBandA, TxBandB}`; `Key::BandSelect` was renamed `Key::Mhz` (guess). The live page has Control A/B and TX A/B buttons and CTRL/PTT markers.

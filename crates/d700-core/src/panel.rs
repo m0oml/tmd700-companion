@@ -143,10 +143,19 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
 pub enum Key {
     /// `0x85`: very likely the CALL key (the band text became "CALL").
     Call,
-    /// `0x88`: likely switches the active band A/B.
-    BandSelect,
+    /// `0x88`: probably MHz (guess: it cycles field `A` through 0, 1, 2, like the manual's MHz key:
+    /// off, 1 MHz steps, 10 MHz steps). Earlier notes called it band select; that was wrong.
+    Mhz,
     /// `0x89`: likely the F (function) key.
     Function,
+    /// `0x8D`: selects band A as the control band (the band the other keys act on).
+    ControlA,
+    /// `0x8E`: selects band B as the control band.
+    ControlB,
+    /// `0x9D`: left [BAND SEL], selects band A as the TX ("PTT") band.
+    TxBandA,
+    /// `0x9E`: right [BAND SEL], selects band B as the TX band.
+    TxBandB,
     /// `0x83`: probably VFO (guess: on band B it showed the VFO frequency 439.450 and set field `A` to 1).
     Vfo,
     /// `0x84`: probably MR (guess: on band B it recalled a stored 430.000 memory and set `A` to 0).
@@ -164,9 +173,13 @@ impl Key {
     pub fn code(self) -> u8 {
         match self {
             Key::Call => 0x85,
-            Key::BandSelect => 0x88,
+            Key::Mhz => 0x88,
             Key::Function => 0x89,
             Key::Low => 0x8A,
+            Key::ControlA => 0x8D,
+            Key::ControlB => 0x8E,
+            Key::TxBandA => 0x9D,
+            Key::TxBandB => 0x9E,
             Key::Vfo => 0x83,
             Key::Mr => 0x84,
             Key::ScanStart => 0x93,
@@ -246,6 +259,25 @@ impl PanelState {
             }
         }
         self.apply(&parse_frame(raw))
+    }
+
+    /// Control band, from field `=` (value 3 = band B, 0 = band A; seen as 0, 3, 4, 7). Likely:
+    /// CALL and the other keys act on this band, which was tested with keys 8D/8E and CALL.
+    pub fn control_band(&self) -> Option<Band> {
+        match self.field_bits('=')? & 3 {
+            0 => Some(Band::A),
+            3 => Some(Band::B),
+            _ => None,
+        }
+    }
+
+    /// TX ("PTT") band, from bit value 4 of field `=` (set = band B). Likely: set by keys 9D/9E.
+    pub fn tx_band(&self) -> Option<Band> {
+        Some(if self.field_bits('=')? & 4 != 0 {
+            Band::B
+        } else {
+            Band::A
+        })
     }
 
     /// A stored field's payload read as one hexadecimal number, for the bitfield-like fields.
@@ -394,6 +426,33 @@ mod tests {
         assert_eq!(st.power, Some(Power::Low));
         assert_eq!(Key::Low.frame(), [0x8A, 0x0D]);
         assert_eq!((Key::Vfo.code(), Key::Mr.code()), (0x83, 0x84));
+    }
+
+    #[test]
+    fn control_and_tx_band_come_from_the_equals_field() {
+        // Sequence observed on the radio: 7 -(8D)-> 4 -(8E)-> 7 -(9D)-> 3 -(9E)-> 7, and 4 -(9D)-> 0.
+        let mut st = PanelState::default();
+        let cases = [
+            (b"=7", Band::B, Band::B),
+            (b"=4", Band::A, Band::B),
+            (b"=3", Band::B, Band::A),
+            (b"=0", Band::A, Band::A),
+        ];
+        for (frame, ctrl, tx) in cases {
+            st.apply_bytes(frame);
+            assert_eq!(st.control_band(), Some(ctrl), "{frame:?}");
+            assert_eq!(st.tx_band(), Some(tx), "{frame:?}");
+        }
+        assert_eq!(PanelState::default().control_band(), None);
+        assert_eq!(
+            (
+                Key::ControlA.code(),
+                Key::ControlB.code(),
+                Key::TxBandA.code(),
+                Key::TxBandB.code()
+            ),
+            (0x8D, 0x8E, 0x9D, 0x9E)
+        );
     }
 
     #[test]
