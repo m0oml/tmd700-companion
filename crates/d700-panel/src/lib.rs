@@ -16,6 +16,7 @@
 
 pub mod sim;
 pub mod transport;
+pub mod web;
 
 use d700_core::panel::{self, Frame, Key, PanelState, VolumeChannel};
 use d700_core::{Band, Confirmation};

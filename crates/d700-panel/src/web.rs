@@ -1,0 +1,146 @@
+//! A tiny local web page for the panel link: the demo UI's header shows live frequencies and flags,
+//! and a few buttons press the named keys. Standard library only, bound to 127.0.0.1.
+//!
+//! Protection against other web pages poking the radio: requests must have a `Host` of
+//! `127.0.0.1:<port>` or `localhost:<port>` (stops DNS rebinding), and POSTs must carry the
+//! custom header `X-D700: 1` (a cross-site page cannot send it without a CORS preflight, which
+//! this server never approves).
+
+use crate::PanelHandle;
+use d700_core::panel::{Key, PanelState};
+
+/// The mock-up page with the live script appended. The mock-up itself is unchanged on disk.
+pub const PAGE: &str = include_str!("../../../ui/design/app-demo.html");
+const LIVE_JS: &str = include_str!("live.js");
+
+pub struct Response {
+    pub status: u16,
+    pub content_type: &'static str,
+    pub body: String,
+}
+
+fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push(' '),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+fn opt<T: ToString>(v: Option<T>) -> String {
+    v.map_or("null".into(), |x| x.to_string())
+}
+
+fn opt_str(v: &Option<String>) -> String {
+    v.as_deref().map_or("null".into(), json_str)
+}
+
+pub fn state_json(s: &PanelState) -> String {
+    format!(
+        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"active_band\":{},\"beeps\":{},\"pings\":{}}}",
+        opt_str(&s.power_on_message),
+        opt(s.freq_a_hz),
+        opt(s.freq_b_hz),
+        opt_str(&s.text_a),
+        opt_str(&s.text_b),
+        opt(s.squelch_open_a),
+        opt(s.squelch_open_b),
+        opt(s.scanning),
+        opt(s.function),
+        opt(s.active_band),
+        s.beeps,
+        s.pings
+    )
+}
+
+fn host_ok(host: &str, port: u16) -> bool {
+    host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}")
+}
+
+/// Route one request. `host` and `x_d700` are the header values (empty if absent).
+pub fn route(h: &PanelHandle, method: &str, path: &str, host: &str, x_d700: &str, port: u16) -> Response {
+    let text = |status, body: &str| Response { status, content_type: "text/plain; charset=utf-8", body: body.into() };
+    if !host_ok(host, port) {
+        return text(403, "bad host");
+    }
+    match (method, path) {
+        ("GET", "/") => {
+            let page = PAGE.replace("</body>", &format!("<script>{LIVE_JS}</script></body>"));
+            let page = if page.contains(LIVE_JS) { page } else { format!("{PAGE}<script>{LIVE_JS}</script>") };
+            Response { status: 200, content_type: "text/html; charset=utf-8", body: page }
+        }
+        ("GET", "/state") => Response { status: 200, content_type: "application/json", body: state_json(&h.state()) },
+        ("POST", p) if p.starts_with("/key/") => {
+            if x_d700 != "1" {
+                return text(403, "missing X-D700 header");
+            }
+            let key = match &p[5..] {
+                "call" => Key::Call,
+                "band" => Key::BandSelect,
+                "func" => Key::Function,
+                "scan_start" => Key::ScanStart,
+                "scan_stop" => Key::ScanStop,
+                _ => return text(404, "unknown key"),
+            };
+            match h.press(key) {
+                Ok(()) => text(200, "ok"),
+                Err(e) => text(500, &e.to_string()),
+            }
+        }
+        _ => text(404, "not found"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::SimBody;
+    use crate::PanelLink;
+    use std::time::Duration;
+
+    fn handle() -> PanelHandle {
+        PanelLink::new(SimBody::new()).spawn().unwrap()
+    }
+
+    #[test]
+    fn state_json_has_live_values() {
+        let h = handle();
+        std::thread::sleep(Duration::from_millis(100));
+        let r = route(&h, "GET", "/state", "127.0.0.1:8700", "", 8700);
+        assert_eq!(r.status, 200);
+        assert!(r.body.contains("\"freq_a_hz\":145500000"), "{}", r.body);
+        assert!(r.body.contains("\"message\":\"HELLO !!\""));
+        assert!(r.body.contains("\"scanning\":null"));
+    }
+
+    #[test]
+    fn page_is_the_mockup_plus_the_live_script() {
+        let h = handle();
+        let r = route(&h, "GET", "/", "localhost:8700", "", 8700);
+        assert!(r.body.contains("DEMO · NO RADIO"));
+        assert!(r.body.contains("/state"));
+    }
+
+    #[test]
+    fn wrong_host_and_missing_header_are_refused() {
+        let h = handle();
+        assert_eq!(route(&h, "GET", "/state", "evil.example:8700", "", 8700).status, 403);
+        assert_eq!(route(&h, "POST", "/key/call", "127.0.0.1:8700", "", 8700).status, 403);
+        assert_eq!(route(&h, "POST", "/key/0x8d", "127.0.0.1:8700", "1", 8700).status, 404);
+    }
+
+    #[test]
+    fn a_named_key_press_reaches_the_radio() {
+        let h = handle();
+        assert_eq!(route(&h, "POST", "/key/call", "127.0.0.1:8700", "1", 8700).status, 200);
+        std::thread::sleep(Duration::from_millis(300));
+        let r = route(&h, "GET", "/state", "127.0.0.1:8700", "", 8700);
+        assert!(r.body.contains("\"text_a\":\"CALL\""), "{}", r.body);
+    }
+}
