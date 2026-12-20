@@ -89,3 +89,24 @@ After the wake and the 185-byte dump (about 130 ms), the body sends `FF 30 0D` +
 - Saying nothing after the dump: the body sent one ping, then went completely quiet for the remaining ~24 s, and the user heard the audio amp switch on then off about a second later.
 - V71-style boot frames (`80 41 0D`, `BF FF FF FF 0D`, `C0..C3` ...) as a reply to the dump made no difference.
 So: wake (`FF 0D`), `80 31 0D`, read the dump, then answer each `FF 0D` ping with `FF 0D`. Stopping the heartbeat is, at least, a way to let the radio drop back to standby. A dedicated power-off frame (`80 30 0D` is the suspect) is still unconfirmed.
+
+### Key-code sweep (2026-12-20): head -> body single-byte keys `XX 0D`
+Method: fresh wake (`FF 0D`, then `80 31 0D`) before each key, heartbeat answered, radio on a dummy load. The body's replies are state frames (one letter + payload). `*` = differs from the wake dump. The main CPU stays powered between wakes, so some state (current channel, frequency) persists and the keys are not fully independent. An earlier sweep with no fresh wakes gave misleading results (for example `89` looked like a tuning key); this table replaces it.
+
+| Key | Body reply (changes) | Reading | Confidence |
+|---|---|---|---|
+| 81 | `;1` beep, `4`: 0->8 | status bit set | guess |
+| 82 | `;1`, `2`->2, new `b0161000` | unknown, new `b` frame | guess |
+| 83 | `;1` only | no visible effect | observed |
+| 84 | `N` 145.500 -> 144.000, `P` text `18`, `@`->2 | tune / band step | guess |
+| 85 | `R` text `CALL`, `F`->1, `@`->1 | CALL key | likely |
+| 86 | `H` 000 -> 400 | unknown | guess |
+| 87 | `4`->1, `P< 18` | unknown | guess |
+| 88 | `@` 1->2 | switch active band (A/B) | likely |
+| 89 | `F` toggles (1->0) | F (function) flag | likely |
+| 8A | `B` 0->1 | unknown | guess |
+| 8B | `5`->2 | unknown | guess |
+| 8C | `=` 0->2 | one half of a toggle | guess |
+| 8D | `=` 2->0 | other half of 8C | guess |
+
+Established: every key 81..8D reaches the body's key handler and is answered with a beep frame `;1`. The user heard several distinct beep types, consistent with that. Field `@` looks like the active band, `F` the function flag, and `;` the beep. Everything marked guess needs matching against the real key labels or LCD.
