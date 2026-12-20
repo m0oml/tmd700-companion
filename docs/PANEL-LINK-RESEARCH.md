@@ -1,6 +1,53 @@
-# Panel (control head) serial link: what is known
+# Panel (control head) serial link: TM-D700 A/E
 
-Status 2026-12-18. **The TM-D700 panel protocol is not documented anywhere we found.** Do not confuse it with the PC (COM) port protocol, which is documented (see COMMAND-REFERENCE.md). They are different UARTs on different pins of the main CPU.
+Status 2026-12-20. **Nothing about the D700 panel protocol is published; everything below marked "observed" or "likely" was found by experiment** on a real body with no head fitted (dummy load, DC applied, CH340 adapter on 5 V logic). Do not confuse this with the PC (COM) port protocol, which is documented (see COMMAND-REFERENCE.md): a different UART on different pins.
+
+The decoder lives in `crates/d700-core/src/panel.rs` (with tests built from real captures). Tools: `tools/panel_capture.py` (listen only), `panel_probe.py`, `panel_sweep.py`, `panel_listen_test.py`, `panel_head.py` (head emulator; transmit tools need `--go`, Enter or `--dummy-load`).
+
+## 1. Quick reference
+
+**Wiring** (body jack J602, latch tab down, contacts left to right): 1 NC, 2 PB (about 10 V panel power, **leave unconnected and insulated**), 3 GND, 4 body TXD, 5 body RXD, 6 NC. Adapter RX to contact 4, adapter TX to contact 5, GND to contact 3. 5 V logic only.
+
+**Link**: 57600 baud, 8N1, frames end in CR (0x0D). Body to head frame = one command character + ASCII payload. The body is silent while idle.
+
+**Session**
+1. Send `FF 0D` (wake; the first byte after a quiet spell only wakes the body's UART, answered by a lone `0D`).
+2. About 0.15 s later send `80 31 0D` (power on / initialise). The body replies with a 185-byte start-up dump (about 40 frames) within ~130 ms, and the audio amplifier pops on.
+3. About 1.1 s later the body begins pinging `FF 0D` every ~1.4 s. **Answer each ping with `FF 0D`.** If you stop, the body sends one more ping and goes quiet, and the radio drops to standby (a few seconds of fade-out are the radio's own).
+4. A power-off frame has not been found. Stopping the heartbeat is the working way to let it sleep. `80 30 0D` as the second frame of a fast pair gets `30 30 0D` (observed, meaning unknown).
+
+**Body to head frames** (confidence in brackets)
+| Frame | Meaning |
+|---|---|
+| `FF` | heartbeat ping (observed) |
+| `;1` / `;2` | key beep, two beep types (observed that it arrives with every key; the number is a guess) |
+| `dHELLO !!` | power-on message (observed) |
+| `N0145.500  ` / `O0433.500  ` | band A / band B frequency; first payload character is an unexplained flag (observed; frequencies track the radio when it tunes) |
+| `R0` + 8 chars / `S0` + 8 chars | band A / band B text field, shows `CALL`, `T SCAN` (likely) |
+| `J0/J1`, `K0/K1` | band A / B squelch open flag (likely) |
+| `I800` / `I000` | scan running / stopped (likely) |
+| `F0/F1` | function-key flag (likely) |
+| `@1/@2` | active band (likely) |
+| `=n`, `4n`, `5n`, `2x`, `H...`, `P...`, `Q...`, `b...`, others | state fields, **not decoded**; `=` takes values 0, 1, 2, 3, 7 |
+
+**Head to body frames**
+| Frame | Meaning |
+|---|---|
+| `FF 0D` | wake / heartbeat answer (observed) |
+| `80 31 0D` | power on / initialise (observed) |
+| `85 0D` | CALL key (likely); `88` band select (likely); `89` F key (likely) |
+| `93`, `94` / `95`, `96` | band B scan start, stop / call scan start, stop (likely; receive only) |
+| `81 82 84 86 87 8A 8B 8C 8D 8E 8F 97 9D 9E A1 A3 A4 AD B0 B5 C2` | all reach the key handler (state fields change or a beep returns) but the names are **unknown** |
+| `C0 hh 0D` / `C2 hh 0D` | band A / B squelch level, hh two hex digits; `00` opens it, `10` closed it in the test (likely) |
+| `C1 hh 0D` / `C3 hh 0D` | volume, higher is louder, **`3F` is very loud** (likely, heard). Which one is band A is not known |
+| everything else tried (`80 00`..`80 30`, `90 91 92 98 9A 9B 9C 9F`, most of `A0`..`FE`) | no reply |
+
+**Not found yet**: tuning-knob/encoder frames, a power-off frame, key names for VFO/MR/MENU/PM/F1-F6/MHz (the service manual lists these keys but not their codes), any transmit-related frame (not searched; do it only on a dummy load).
+
+The remaining sections are the working notes and the experiment log, oldest first. Where a later section contradicts an earlier one, the later one is right.
+
+---
+# Working notes
 
 ## Established from the TM-D700A/E service manual (B51-8504-00)
 - Panel jack J1: 4 pins TXD, RXD, GND, PB (panel power, ~9.65 V on the panel side). 5 V logic via a gate buffer, not RS-232.
@@ -43,7 +90,7 @@ Setup: CH340 on 5 V logic, GND to contact 3, adapter RX from body TXD (contact 4
 - With the body powered, **any byte we send at 57600 8N1 gets exactly one reply byte, 0x0D, about 40 ms later**, with a hold-off of about 3 s (a second send within ~3 s of the last reply gets nothing). Content does not matter: FF 0D, 0D, 00 0D, 41 0D, 30 0D, FF FF 0D, 55, 00, FF, "ID\r", "PS 1\r" and the V71 power-on frame 80 41 0D all got the same single 0D.
 - With DC off: no reply (two runs). So it is not an adapter or cable artefact, but it is also not yet shown to be a protocol answer.
 - Other baud rates give differing junk bytes at the same 40 ms delay (38400 E2, 9600 FF, 115200 E6 80), consistent with one fixed waveform read at the wrong speed. 57600 decodes cleanly to 0D, so 57600 is the likely rate.
-- Nothing tried powered the radio on. The panel's POWER key (S1) feeds only the panel CPU (service manual p.64), so power-on must be a serial message the panel sends; its frame is still unknown. The V71 frame 80 41 0D and the PC-port commands do not work on this link.
+- (Superseded, see the wake sequence below.) Nothing tried at that point powered the radio on. The panel's POWER key (S1) feeds only the panel CPU (service manual p.64), so power-on must be a serial message the panel sends; its frame is still unknown. The V71 frame 80 41 0D and the PC-port commands do not work on this link. (Later: the power-on frame is `80 31 0D`, sent after a wake byte.)
 - TM-V7 display mod (OE9MKV) was checked and is not useful: it reads the radio's RS-232 data port, not a head link.
 
 ## BREAKTHROUGH, 2026-12-20: the panel link wakes and talks (57600 8N1, CR-terminated)

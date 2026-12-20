@@ -1,0 +1,306 @@
+//! The panel (head) link: frames the TM-D700 body sends to, and expects from, its front panel.
+//!
+//! **Everything here was learned by experiment** on a real radio with no head fitted. It is
+//! documented in `docs/PANEL-LINK-RESEARCH.md`, together with how sure each item is. Where a field
+//! is only a guess, the code says so. Plain data and string handling only, no serial port code.
+//!
+//! Link: 57600 baud, 8N1, frames end in CR (0x0D). Body to head frame: one command character
+//! followed by an ASCII payload. `FF` alone is the heartbeat ping, which the head must answer
+//! with `FF 0D`.
+
+use crate::model::Band;
+
+pub const BAUD: u32 = 57_600;
+pub const CR: u8 = 0x0D;
+
+/// Heartbeat: the body sends this about every 1.4 s; answer each one with the same frame.
+pub const PING: [u8; 2] = [0xFF, CR];
+/// Throw-away first frame. The first byte after a quiet spell only wakes the body's UART.
+pub const WAKE: [u8; 2] = [0xFF, CR];
+/// Power-on / initialise. Send about 0.15 s after [`WAKE`]; the body then sends its start-up dump.
+pub const POWER_ON: [u8; 3] = [0x80, 0x31, CR];
+/// Delay between [`WAKE`] and [`POWER_ON`], in milliseconds.
+pub const WAKE_DELAY_MS: u64 = 150;
+
+/// Split `buf` into complete CR-terminated frames (without the CR). Returns the frames and how
+/// many bytes were consumed; the rest is an incomplete frame to keep for the next read.
+pub fn split_frames(buf: &[u8]) -> (Vec<Vec<u8>>, usize) {
+    let mut frames = Vec::new();
+    let mut start = 0;
+    for (i, &b) in buf.iter().enumerate() {
+        if b == CR {
+            frames.push(buf[start..i].to_vec());
+            start = i + 1;
+        }
+    }
+    (frames, start)
+}
+
+/// One decoded body-to-head frame.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Frame {
+    /// `FF` alone: heartbeat ping. Answer with [`PING`].
+    Ping,
+    /// Empty frame: the lone `0D` the body sends in reply to a head byte while it is asleep.
+    WakeAck,
+    /// `;n`: a key beep. 1 = normal key press, 2 = a second beep type (meaning of 2 is a guess).
+    Beep(u8),
+    /// `d`: power-on message text (the default is "HELLO !!").
+    PowerOnMessage(String),
+    /// `N`: band A frequency, `O`: band B frequency, in Hz. `flag` is the first payload character.
+    Frequency { band: Band, hz: u64, flag: char },
+    /// `R`: band A text field, `S`: band B text field (8 characters, shows e.g. "CALL").
+    BandText { band: Band, text: String },
+    /// `J` (band A) / `K` (band B): 1 when the squelch is open (likely, from the squelch test).
+    SquelchOpen { band: Band, open: bool },
+    /// `I`: scan flag, "800" while a scan is running, "000" otherwise (likely).
+    Scan(String),
+    /// `F`: function-key flag (likely).
+    Function(bool),
+    /// `@`: active band (likely): 1 = A, 2 = B.
+    ActiveBand(u8),
+    /// Any other frame: command character and raw payload. Most of the dump is still undecoded.
+    Other { code: char, payload: String },
+}
+
+/// Decode `001` / `1` style 0/1 payloads.
+fn payload_flag(p: &str) -> bool {
+    p.trim().chars().next().map_or(false, |c| c != '0')
+}
+
+/// Parse the frequency payload, for example `"0145.500  "` or `"0 88.5"`: first character is a
+/// flag, the rest is megahertz with a decimal point.
+fn parse_freq(payload: &str) -> Option<(char, u64)> {
+    let mut chars = payload.chars();
+    let flag = chars.next()?;
+    let mhz: f64 = chars.as_str().trim().parse().ok()?;
+    Some((flag, (mhz * 1_000_000.0).round() as u64))
+}
+
+/// Decode one frame (CR removed). Never fails: unknown frames come back as [`Frame::Other`].
+pub fn parse_frame(bytes: &[u8]) -> Frame {
+    if bytes.is_empty() {
+        return Frame::WakeAck;
+    }
+    if bytes == [0xFF] {
+        return Frame::Ping;
+    }
+    let code = bytes[0] as char;
+    let payload: String = bytes[1..].iter().map(|&b| b as char).collect();
+    let other = || Frame::Other { code, payload: payload.clone() };
+    match code {
+        ';' => payload.trim().parse().map(Frame::Beep).unwrap_or_else(|_| other()),
+        'd' => Frame::PowerOnMessage(payload.clone()),
+        'N' | 'O' => {
+            let band = if code == 'N' { Band::A } else { Band::B };
+            parse_freq(&payload).map_or_else(other, |(flag, hz)| Frame::Frequency { band, hz, flag })
+        }
+        'R' | 'S' => {
+            let band = if code == 'R' { Band::A } else { Band::B };
+            // First payload character is a flag, the rest is the 8-character text.
+            let text: String = payload.chars().skip(1).collect::<String>().trim_end().to_string();
+            Frame::BandText { band, text }
+        }
+        'J' | 'K' => Frame::SquelchOpen {
+            band: if code == 'J' { Band::A } else { Band::B },
+            open: payload_flag(&payload),
+        },
+        'I' => Frame::Scan(payload.clone()),
+        'F' => Frame::Function(payload_flag(&payload)),
+        '@' => payload.trim().parse().map(Frame::ActiveBand).unwrap_or_else(|_| other()),
+        _ => other(),
+    }
+}
+
+/// What a head can send. Keys are the single-byte codes found by sweeping; only a few are
+/// identified. See the research note before trusting a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    /// `0x85`: very likely the CALL key (the band text became "CALL").
+    Call,
+    /// `0x88`: likely switches the active band A/B.
+    BandSelect,
+    /// `0x89`: likely the F (function) key.
+    Function,
+    /// `0x93` / `0x95`: start a band B scan / call scan (receive only). `0x94` / `0x96` clear it.
+    ScanStart,
+    ScanStop,
+    /// Any other key code found by the sweep, name unknown.
+    Code(u8),
+}
+
+impl Key {
+    pub fn code(self) -> u8 {
+        match self {
+            Key::Call => 0x85,
+            Key::BandSelect => 0x88,
+            Key::Function => 0x89,
+            Key::ScanStart => 0x93,
+            Key::ScanStop => 0x94,
+            Key::Code(c) => c,
+        }
+    }
+    /// The frame to send: key code then CR.
+    pub fn frame(self) -> [u8; 2] {
+        [self.code(), CR]
+    }
+}
+
+/// Squelch level frame. `C0` = band A, `C2` = band B (likely, from a listening test).
+/// `level` is two hex digits on the wire. 0x00 opens the squelch; 0x10 closed it in the test.
+pub fn squelch_frame(band: Band, level: u8) -> Vec<u8> {
+    let lead = match band {
+        Band::A => 0xC0,
+        Band::B => 0xC2,
+    };
+    let mut f = vec![lead];
+    f.extend(format!("{:02X}", level.min(0x3F)).bytes());
+    f.push(CR);
+    f
+}
+
+/// Volume frame: `C1` and `C3` (likely, from a listening test, higher is louder). Which of them is
+/// which band is **not known yet**, so the caller picks the channel. **`0x3F` is very loud.**
+pub fn volume_frame(channel: VolumeChannel, level: u8) -> Vec<u8> {
+    let lead = match channel {
+        VolumeChannel::C1 => 0xC1,
+        VolumeChannel::C3 => 0xC3,
+    };
+    let mut f = vec![lead];
+    f.extend(format!("{:02X}", level.min(0x3F)).bytes());
+    f.push(CR);
+    f
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeChannel {
+    C1,
+    C3,
+}
+
+/// Running state built from body frames.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PanelState {
+    pub power_on_message: Option<String>,
+    pub freq_a_hz: Option<u64>,
+    pub freq_b_hz: Option<u64>,
+    pub text_a: Option<String>,
+    pub text_b: Option<String>,
+    pub squelch_open_a: Option<bool>,
+    pub squelch_open_b: Option<bool>,
+    pub scanning: Option<bool>,
+    pub function: Option<bool>,
+    pub active_band: Option<u8>,
+    pub beeps: u32,
+    pub pings: u32,
+}
+
+impl PanelState {
+    /// Fold one frame in. Returns `true` if a pinged heartbeat answer is due.
+    pub fn apply(&mut self, frame: &Frame) -> bool {
+        match frame {
+            Frame::Ping => {
+                self.pings += 1;
+                return true;
+            }
+            Frame::Beep(_) => self.beeps += 1,
+            Frame::PowerOnMessage(m) => self.power_on_message = Some(m.trim_end().to_string()),
+            Frame::Frequency { band: Band::A, hz, .. } => self.freq_a_hz = Some(*hz),
+            Frame::Frequency { band: Band::B, hz, .. } => self.freq_b_hz = Some(*hz),
+            Frame::BandText { band: Band::A, text } => self.text_a = Some(text.clone()),
+            Frame::BandText { band: Band::B, text } => self.text_b = Some(text.clone()),
+            Frame::SquelchOpen { band: Band::A, open } => self.squelch_open_a = Some(*open),
+            Frame::SquelchOpen { band: Band::B, open } => self.squelch_open_b = Some(*open),
+            Frame::Scan(p) => self.scanning = Some(p.trim() != "000" && !p.trim().is_empty()),
+            Frame::Function(f) => self.function = Some(*f),
+            Frame::ActiveBand(b) => self.active_band = Some(*b),
+            Frame::WakeAck | Frame::Other { .. } => {}
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A slice of the real start-up dump captured from the radio (2026-12-20).
+    const DUMP: &[u8] = b"01\ri\r;2\r\xcc6\rj0\rdHELLO !!\r12\r50\rR0        \rN0145.500  \rP0   \rS0        \rO0433.500  \rQ0   \r\xff0\r\xff\r";
+
+    #[test]
+    fn splits_the_dump_into_frames_and_keeps_a_partial_tail() {
+        let (frames, used) = split_frames(DUMP);
+        assert_eq!(used, DUMP.len());
+        assert_eq!(frames[0], b"01");
+        assert_eq!(frames.last().unwrap(), &[0xFF]);
+        let (f2, used2) = split_frames(b"N0145.5");
+        assert!(f2.is_empty() && used2 == 0);
+    }
+
+    #[test]
+    fn decodes_the_start_up_dump_into_state() {
+        let mut st = PanelState::default();
+        let (frames, _) = split_frames(DUMP);
+        let mut answers = 0;
+        for f in &frames {
+            if st.apply(&parse_frame(f)) {
+                answers += 1;
+            }
+        }
+        assert_eq!(st.power_on_message.as_deref(), Some("HELLO !!"));
+        assert_eq!(st.freq_a_hz, Some(145_500_000));
+        assert_eq!(st.freq_b_hz, Some(433_500_000));
+        assert_eq!(st.text_a.as_deref(), Some(""));
+        assert_eq!(st.beeps, 1);
+        assert_eq!(answers, 1); // the trailing FF ping
+    }
+
+    #[test]
+    fn decodes_frequencies_seen_on_the_radio() {
+        assert_eq!(
+            parse_frame(b"N0 88.5"),
+            Frame::Frequency { band: Band::A, hz: 88_500_000, flag: '0' }
+        );
+        assert_eq!(
+            parse_frame(b"O0432.325  "),
+            Frame::Frequency { band: Band::B, hz: 432_325_000, flag: '0' }
+        );
+    }
+
+    #[test]
+    fn decodes_flags_and_text() {
+        assert_eq!(parse_frame(b"R0CALL    "), Frame::BandText { band: Band::A, text: "CALL".into() });
+        assert_eq!(parse_frame(b"J1"), Frame::SquelchOpen { band: Band::A, open: true });
+        assert_eq!(parse_frame(b"K0"), Frame::SquelchOpen { band: Band::B, open: false });
+        assert_eq!(parse_frame(b"F1"), Frame::Function(true));
+        assert_eq!(parse_frame(b"@2"), Frame::ActiveBand(2));
+        assert_eq!(parse_frame(b";1"), Frame::Beep(1));
+        assert_eq!(parse_frame(b""), Frame::WakeAck);
+        assert_eq!(parse_frame(&[0xFF]), Frame::Ping);
+    }
+
+    #[test]
+    fn scan_flag_tracks_800_and_000() {
+        let mut st = PanelState::default();
+        st.apply(&parse_frame(b"I800"));
+        assert_eq!(st.scanning, Some(true));
+        st.apply(&parse_frame(b"I000"));
+        assert_eq!(st.scanning, Some(false));
+    }
+
+    #[test]
+    fn unknown_frames_are_kept_not_dropped() {
+        assert_eq!(parse_frame(b"b0161000"), Frame::Other { code: 'b', payload: "0161000".into() });
+        assert_eq!(parse_frame(b"N0nonsense"), Frame::Other { code: 'N', payload: "0nonsense".into() });
+    }
+
+    #[test]
+    fn builds_head_frames_as_sent_in_the_experiments() {
+        assert_eq!(Key::Call.frame(), [0x85, 0x0D]);
+        assert_eq!(squelch_frame(Band::A, 0x00), b"\xC000\r");
+        assert_eq!(squelch_frame(Band::B, 0x10), b"\xC210\r");
+        assert_eq!(volume_frame(VolumeChannel::C1, 0x08), b"\xC108\r");
+        assert_eq!(volume_frame(VolumeChannel::C3, 0xFF), b"\xC33F\r"); // capped at 0x3F
+        assert_eq!(POWER_ON, [0x80, 0x31, 0x0D]);
+    }
+}

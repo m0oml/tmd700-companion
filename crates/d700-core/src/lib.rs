@@ -8,6 +8,7 @@
 
 pub mod command;
 pub mod model;
+pub mod panel;
 pub mod radio;
 pub mod sim;
 
