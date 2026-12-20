@@ -1,0 +1,91 @@
+# Panel (control head) serial link: what is known
+
+Status 2026-12-18. **The TM-D700 panel protocol is not documented anywhere we found.** Do not confuse it with the PC (COM) port protocol, which is documented (see COMMAND-REFERENCE.md). They are different UARTs on different pins of the main CPU.
+
+## Established from the TM-D700A/E service manual (B51-8504-00)
+- Panel jack J1: 4 pins TXD, RXD, GND, PB (panel power, ~9.65 V on the panel side). 5 V logic via a gate buffer, not RS-232.
+- Main CPU IC604 UART1 (pins 40 RxD1, 41 TxD1) is the panel link. PC port is UART2, TNC is UART3.
+- Panel CPU IC4 = 30622M8759GP, serial on TXD0/RXD0. It also drives the LCD directly over a parallel bus, so the link carries keys and state, not pixels.
+- Baud rate, framing and messages: **not stated**. Details in `manuals/ocr/TM-D700A-service-manual.panel-link.md` (local only).
+
+## Body side (TX-RX unit X57-586, schematic p.61, read 2026-12-18)
+- Body jack J602 "PANEL" (E58-0410-05 modular jack) is labelled RXD, TXD, GND, PB, listed in that order on the schematic; physical pin numbers are not shown. Labels are from the body's point of view: body RXD receives from the head, body TXD sends to the head. The panel's J1 is TXD, RXD, GND, PB, so a straight 4-way modular cable crosses TX to RX as expected.
+- Jack is physically 6 positions with 6 contacts (confirmed on the real unit, 2026-12-20). The J602 symbol (p.61, 600 dpi) shows 6 pins: the two outer pins have no connection, the middle four are, in order along the symbol, RXD, TXD, GND, PB. So the link uses the 4 centre contacts, like a 6P4C cable. Which end is pin 1 is not shown: measure PB (about 10 V) and GND to fix the orientation.
+- MEASURED 2026-12-20 on the real body (tab down, counting left to right): contact 3 has continuity to DC ground, no other contact does. With the schematic order that gives: 1 NC, 2 PB, 3 GND, 4 TXD, 5 RXD, 6 NC. Ground is measured; PB/TXD/RXD positions are inferred from the schematic and still need a voltage check (PB about 10 V on contact 2).
+- Body TXD/RXD pass through small ferrite/resistor parts (L604/R604, L605/R605) on the way to IC604 UART1. PB (panel power) leaves through R607/L607 from an internal supply (about 9.65 V at the panel; check on the body with a meter before connecting anything).
+- J800 on the same board is the microphone jack (UP, CB?, PTT, MIC, DWN...), not the panel link. Do not mix them up: both are modular.
+- The PC link is the 9-pin D-sub on the rear through RS-232 driver IC600 (ADM3202). Separate from J602.
+
+## Claims from the web, with how much to trust them
+| Claim | Source | Trust |
+|---|---|---|
+| Head link is a different protocol from the PC port, different baud rates, no audio on the head cable | TMD700A groups.io thread "D700 Head protocol", 2016, post by agcme2002 | Opinion, no evidence given |
+| "The display uses 115,200 baud" | same post | **Doubtful.** The service manual shows the LCD on a parallel bus. Treat as unverified |
+| Nobody has published a D700 head protocol; RemoteRig just relays bytes | same thread (KI6ZHD, agcme2002) | Consistent with our searches |
+| TM-V71 head link: 57600 baud, 8 data, no parity, CR (0x0D) terminated frames, command byte + ASCII/binary payload, key codes and encoder frames | github.com/stianeklund/tmv71 (Display.md, Buttons.md), sniffed 2023 | Real captures, but **a different radio**. Same Kenwood family, so a good first guess to test, not a fact for the D700 |
+| TM-V7 external display built from a reverse-engineered serial protocol | kinzi.net/node/16 (OE9MKV, 2010) and pd2rld.nl; ATmega8 source/HEX on the Funkamateur download area | Older radio again; source code might document that framing |
+| RC-D710 detects its mode from the state of TXD/RXD on its modular jack | RC-D710 service manual (local) | Official, D710/V71 only |
+
+Consensus: **none yet for the D700.** The only concrete numbers (57600 8N1, CR-terminated frames) are for the TM-V71.
+
+## Firmware
+- No TM-D700 firmware or updater exists (Kenwood never issued one; groups.io thread "TM-D700A Firmware update/upgrades?", 2016).
+- Kenwood does publish TM-D710 operation-panel updaters (v2.15, 2020) and TM-D710G (v1.04). Different radio and MCU lineage; the kenwood.com pages returned Access Denied to curl, so they need a real browser.
+- github.com/Reid-n0rc/TM-D710_Firmware aims to decode and decompile the D710 images with Ghidra but, as of 2026-12-18, has decoded nothing.
+- The D700 panel firmware appears to sit in an external flash chip (IC5 on the panel schematic, p.64; panel CPU pin 48 is a flash chip-select). Reading it would mean clipping onto or desoldering that chip. Unverified: part number read from a low-resolution page image.
+
+## Safe way to find out
+Passive sniffing only: a 5 V-tolerant USB-UART or logic analyser on J1 TXD and RXD (GND common), panel plugged into a radio on a dummy load. Try 57600 8N1 first, then scan 9600/19200/38400/115200. Never drive J1 until the framing is understood.
+
+## Probe results, 2026-12-20 (real TM-D700 body, no head, dummy load, DC applied)
+Setup: CH340 on 5 V logic, GND to contact 3, adapter RX from body TXD (contact 4), adapter TX to body RXD (contact 5), PB (contact 2) unconnected. Scripts: tools/panel_capture.py (listen only), tools/panel_probe.py (transmits, needs --go).
+- Listening only: the body is silent while idle (59 s observed with DC applied). A lone 0x0D often appears around DC being applied; floods of junk appear when DC is removed or the line floats. The CH340 never reports framing errors, so error counts are meaningless.
+- With the body powered, **any byte we send at 57600 8N1 gets exactly one reply byte, 0x0D, about 40 ms later**, with a hold-off of about 3 s (a second send within ~3 s of the last reply gets nothing). Content does not matter: FF 0D, 0D, 00 0D, 41 0D, 30 0D, FF FF 0D, 55, 00, FF, "ID\r", "PS 1\r" and the V71 power-on frame 80 41 0D all got the same single 0D.
+- With DC off: no reply (two runs). So it is not an adapter or cable artefact, but it is also not yet shown to be a protocol answer.
+- Other baud rates give differing junk bytes at the same 40 ms delay (38400 E2, 9600 FF, 115200 E6 80), consistent with one fixed waveform read at the wrong speed. 57600 decodes cleanly to 0D, so 57600 is the likely rate.
+- Nothing tried powered the radio on. The panel's POWER key (S1) feeds only the panel CPU (service manual p.64), so power-on must be a serial message the panel sends; its frame is still unknown. The V71 frame 80 41 0D and the PC-port commands do not work on this link.
+- TM-V7 display mod (OE9MKV) was checked and is not useful: it reads the radio's RS-232 data port, not a head link.
+
+## BREAKTHROUGH, 2026-12-20: the panel link wakes and talks (57600 8N1, CR-terminated)
+Found by sweeping `80 XX 0D` frames 0.15 s apart (tools/panel_sweep.py). Reproduced by hand:
+
+**Wake sequence: send `80 30 0D`, then `80 31 0D` about 0.15 s later.** The body answers with a 185-byte start-up dump and the speaker pops. Sending the same two frames 4 s apart only gets the usual lone `0D`, so the timing (or the pair) matters. Each repeat re-initialises and replays the dump, including the power-on message. A single `80 31 0D` after an idle period did not trigger it. (In the V71 the power key is `80 41`; on the D700 it is `80 31`.)
+
+### Body -> head frames seen in the dump (each is one command character, a payload, then CR)
+```
+01        i         ;2        <CC>6     j0
+dHELLO !!                (d = power-on message text, the radio's default message)
+12  50  =0  Z0  [0  710  F0  J0  L00  B0  @1  D0  G0  K0  M00  C0  A0  E0  20  40  k0
+X000  H000
+R0 + 8 spaces            (8 character field: probably band A memory name)
+N0145.500 + 2 spaces     (band A frequency, 145.500 MHz)
+P0 + 3 spaces
+Y000  I000
+S0 + 8 spaces            (band B memory name)
+O0433.500 + 2 spaces     (band B frequency, 433.500 MHz)
+P0 + 3 spaces
+Q0 + 3 spaces
+FF 30 0D  P0 + 3 spaces  FF 0D        (trailing; FF 0D is the keep-alive, as on the V71)
+```
+Meanings of the letters other than the frequencies (N, O), names (R, S) and message (d) are not decoded yet. Same family as the TM-V71 head protocol (stianeklund/tmv71): command byte + payload + CR, `FF 0D` keep-alive.
+
+### Head -> body frames known so far
+- `80 30 0D` then `80 31 0D` (fast): wake / initialise. Meaning of `80 30` alone not known.
+- Anything else tried gets only a lone `0D` (any byte, FF 0D, ID, PS 1, 80 41 0D).
+- After waking, the body is quiet when idle (20 s observed) apart from leftover keep-alive frames.
+
+### Not yet known
+Key codes, encoder frames and volume/squelch frames for the D700 head, how to power the radio off, whether the body needs periodic keep-alives from us, what each letter in the dump means. PTT/TX frames must be treated as dangerous (dummy load only).
+
+### Wake-then-talk model (2026-12-20, fits all observations so far)
+The body's panel UART seems to sleep in standby. The first byte after more than ~3 s of quiet only wakes it: the body answers one lone `0D` about 40 ms later and does not act on that frame. Frames sent within the next ~3 s are parsed for real. That is why every slow, single-frame test got only `0D`, and why `80 30 0D` then `80 31 0D` 0.15 s apart works (the first frame is the sacrificial wake-up, `80 31 0D` is the command that gets processed). So: send a throw-away byte or frame (e.g. `FF 0D`), wait ~0.1-0.15 s, then send the real frame, all inside ~3 s.
+
+Replies to the *second* frame of a fast pair: `80 31 0D` -> the 185-byte dump; `80 30 0D` -> `30 30 0D` ("00" CR, radio already on). `80 30 0D` is therefore a real command, maybe power off, not yet confirmed (the speaker-pop test will tell).
+
+### Heartbeat (2026-12-20)
+After the wake and the 185-byte dump (about 130 ms), the body sends `FF 30 0D` + `P0   ` about 1.1 s later, then **a ping `FF 0D` every ~1.4-1.5 s**. The head must answer each ping with `FF 0D`. Evidence:
+- Answering every ping reactively for 30 s (21 answers): the body kept pinging for the whole run.
+- Blind `FF 0D` every 0.5 s: body kept pinging for 26 s.
+- Saying nothing after the dump: the body sent one ping, then went completely quiet for the remaining ~24 s, and the user heard the audio amp switch on then off about a second later.
+- V71-style boot frames (`80 41 0D`, `BF FF FF FF 0D`, `C0..C3` ...) as a reply to the dump made no difference.
+So: wake (`FF 0D`), `80 31 0D`, read the dump, then answer each `FF 0D` ping with `FF 0D`. Stopping the heartbeat is, at least, a way to let the radio drop back to standby. A dedicated power-off frame (`80 30 0D` is the suspect) is still unconfirmed.
