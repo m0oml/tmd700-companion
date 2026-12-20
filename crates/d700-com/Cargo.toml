@@ -1,0 +1,11 @@
+[package]
+name = "d700-com"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Back end for the TM-D700 PC (COM) port: sends the documented commands and parses the replies. Linux only."
+
+[dependencies]
+d700-core = { path = "../d700-core" }
+d700-panel = { path = "../d700-panel" }
+thiserror = "2"

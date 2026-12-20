@@ -21,6 +21,11 @@ pub struct SerialTransport {
 
 impl SerialTransport {
     pub fn open(path: &str, baud: u32) -> io::Result<Self> {
+        Self::open_rs232(path, baud, false)
+    }
+
+    /// Like [`open`](Self::open), with optional RTS/CTS hardware flow control (for the RS-232 COM port).
+    pub fn open_rs232(path: &str, baud: u32, rtscts: bool) -> io::Result<Self> {
         let speed = match baud {
             9600 => libc::B9600,
             19200 => libc::B19200,
@@ -49,6 +54,9 @@ impl SerialTransport {
             libc::cfmakeraw(&mut t);
             t.c_cflag |= libc::CLOCAL | libc::CREAD | libc::CS8;
             t.c_cflag &= !(libc::PARENB | libc::CSTOPB | libc::CRTSCTS);
+            if rtscts {
+                t.c_cflag |= libc::CRTSCTS;
+            }
             libc::cfsetispeed(&mut t, speed);
             libc::cfsetospeed(&mut t, speed);
             t.c_cc[libc::VMIN] = 0;

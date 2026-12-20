@@ -10,6 +10,7 @@ pub mod command;
 pub mod model;
 pub mod panel;
 pub mod radio;
+pub mod reply;
 pub mod sim;
 
 pub use command::{Command, Risk};

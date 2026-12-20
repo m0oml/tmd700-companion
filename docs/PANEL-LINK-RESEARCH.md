@@ -273,3 +273,9 @@ Fresh wake per key, key pressed five times, full state after each press (frames 
 - Per-band frame groups, from the dump order: band A = `X`, `H`, `R`, `N`, `P`; band B = `Y`, `I`, `S`, `O`, `P`, `Q` (the `P` after `N` is band A's). `P` shows things like `0   `, `0 18`, `< 18`.
 - No key produced any menu text. Menu navigation from the panel link is unproven: either MNU is a key not yet identified or the head draws the menu itself.
 - The names TONE, REV, MUTE, MHz, MNU, PM and F1-F6 cannot be assigned from these effects alone (no LCD to see). Plan: when the COM port works, set known features with the documented commands (tone on/off, CTCSS, DCS, reverse, shift, step, power, mute) and see which panel-link fields change.
+
+### Ready for when the COM cable arrives
+- `crates/d700-core/src/reply.rs`: typed parsing of COM replies (`ID`, `BUF`, `PC`, `AG`, `SQ`, `BY`, `SM`, `TNC`, `BC`; `?` and `N` as errors). `BUF` round-trips through the encoder in a test. Formats are from the community documents, **not yet checked on a radio**.
+- `crates/d700-com`: `ComRadio<T: Transport>` implements `Radio`, refuses dangerous commands without a `Confirmation`, sets aside unsolicited lines. `cargo run -p d700-com --bin com_status -- <rs232-port> [baud]` sends reads only.
+- `tools/field_map.py`: runs both links together; for each VFO setting (shift, reverse, tone, CTCSS, DCS, step, mode, power) it sets one value over COM, records which panel-link fields changed, restores it and verifies. Dry run by default, `--go` to run; it refuses unless the band is in VFO mode, and it never transmits or writes a memory.
+- Order once the gender changer arrives: `tools/com_probe.py` (ID) -> `com_status` -> `field_map.py --go`.
