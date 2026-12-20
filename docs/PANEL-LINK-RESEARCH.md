@@ -110,3 +110,23 @@ Method: fresh wake (`FF 0D`, then `80 31 0D`) before each key, heartbeat answere
 | 8D | `=` 2->0 | other half of 8C | guess |
 
 Established: every key 81..8D reaches the body's key handler and is answered with a beep frame `;1`. The user heard several distinct beep types, consistent with that. Field `@` looks like the active band, `F` the function flag, and `;` the beep. Everything marked guess needs matching against the real key labels or LCD.
+
+### Key-code sweep 2, codes 8E..9F (2026-12-20, fresh wake per key, dummy load)
+Panel CPU key inputs per the service manual (p.17): CALL, VFO, MR, PM, MENU, F (FUNC), F1-F6, MHz, A BAND SEL, B BAND SEL, POWER; the manual gives names, not the serial codes.
+
+| Key | Body reply | Reading | Confidence |
+|---|---|---|---|
+| 8E | `=` -> 3 | unknown (like 8C/8D, `=` field) | guess |
+| 8F | band B 433.500 -> 432.300 | band B tune step | guess |
+| 90 91 92 | none | unused | observed |
+| 93 | `I800`, then band B steps 432.325 -> 433.4+ every ~50 ms | **band B scan started** (`I` = scan flag?) | likely |
+| 94 | `I000` | scan stopped / flag cleared | guess |
+| 95 | `I800`, band B alternates `CALL` 430.000 and 434.125 | **call/VFO scan** on band B | likely |
+| 96 | `I000` | scan off | guess |
+| 97 | `4`->2 | unknown | guess |
+| 98 99 | beep only / none | unused or no effect | observed |
+| 9A 9B 9C | none | unused | observed |
+| 9D 9E | `=` -> 7 / 3 | unknown | guess |
+| 9F | none | unused | observed |
+
+Scans (93, 95) leave a stream of frequency frames every ~50 ms until stopped. They run on the radio, so they only stop when the head sends the stop key or the radio is power-cycled/slept. The `=` field takes several values (0, 2, 3, 7), which looks like a small state or mode number.
