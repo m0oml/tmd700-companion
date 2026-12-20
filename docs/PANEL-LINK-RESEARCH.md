@@ -236,3 +236,10 @@ Method: fresh wake per key, volume muted, each key pressed twice, every changed 
 | `A1`, `A3`, `A4` | `2` takes a letter value (`C`, `B`, `I`), new empty `f` frame | unknown | observed |
 
 Bit meanings for `4`, `5`, `2`, `=` and `A` are not named: the keys' labels are not known and nothing here is displayed text. `d700-core::panel::PanelState` now keeps the raw payload of every field (`fields`) and decodes `C` as the power level (`Frame::PowerLevel`, `Key::Low`), so a UI can show what is decoded and expose the rest.
+
+### Band logic trace (2026-12-20): what is solid and what is not
+Trace: fresh wake, one key at a time, full state printed (band texts, frequencies, `@`, `A`, `C`).
+- **Solid:** `85` toggles `CALL` on the band whose frames are `S`/`O` (labelled band B in the decoder); `8A` cycles `C` 0->1->2->0 (power); `83` and `84` move that band between a VFO-like state (439.450 MHz, `A`=1) and a memory-like state (430.000 MHz, unnamed, `A`=0). With the CALL channel toggled off, the band returns to whichever of those it was in.
+- **Likely names, in the panel CPU's key-list order (CALL, VFO, MR ...):** `85` CALL, `83` VFO, `84` MR, `8A` LOW. VFO and MR are guesses from the frequency and the `A` flag.
+- **Unresolved:** which band is the control band. In this state `@` stays 1 and band A's text stays `CALL` (144.000), while every key acts on the `S`/`O` band. In earlier runs `@` changed to 2 after keys `84` and `88`. 13 other key codes were tried (81, 82, 86, 87, 8B-8F, 97, 99, 9D, 9E): none made the keys act on the `R`/`N` band. The `S`/`O` frames may belong to the control band whichever it is, in which case "band A/B" in the decoder is a naming guess; this needs a test with a known state on both bands.
+- `d700-core::panel::Key` gains `Vfo` (0x83) and `Mr` (0x84), documented as guesses. They are not wired into the live page's buttons.

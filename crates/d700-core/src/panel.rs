@@ -147,6 +147,10 @@ pub enum Key {
     BandSelect,
     /// `0x89`: likely the F (function) key.
     Function,
+    /// `0x83`: probably VFO (guess: on band B it showed the VFO frequency 439.450 and set field `A` to 1).
+    Vfo,
+    /// `0x84`: probably MR (guess: on band B it recalled a stored 430.000 memory and set `A` to 0).
+    Mr,
     /// `0x8A`: likely the LOW key (cycles transmit power High, Medium, Low).
     Low,
     /// `0x93` / `0x95`: start a band B scan / call scan (receive only). `0x94` / `0x96` clear it.
@@ -163,6 +167,8 @@ impl Key {
             Key::BandSelect => 0x88,
             Key::Function => 0x89,
             Key::Low => 0x8A,
+            Key::Vfo => 0x83,
+            Key::Mr => 0x84,
             Key::ScanStart => 0x93,
             Key::ScanStop => 0x94,
             Key::Code(c) => c,
@@ -387,6 +393,7 @@ mod tests {
         st.apply_bytes(b"C2");
         assert_eq!(st.power, Some(Power::Low));
         assert_eq!(Key::Low.frame(), [0x8A, 0x0D]);
+        assert_eq!((Key::Vfo.code(), Key::Mr.code()), (0x83, 0x84));
     }
 
     #[test]
