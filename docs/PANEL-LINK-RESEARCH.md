@@ -138,3 +138,7 @@ Knob-style frames (`C0 hh 0D` etc. as in the V71 head, values are two ASCII hex 
 - `C0 30 30` -> `J1`, `C0 31 30` -> `J0`, `C0 33 46` -> `J1`; `C2 ..` gives the same with field `K`. So C0 is probably band A's squelch (J = band A busy/squelch-open flag), C2 band B's (K). The reply flips with the value, as a squelch threshold would.
 - `C1 ..` and `C3 ..`: no reply (probably band A/B volume, which acts inside the body and needs no state frame). `BF FF FF FF`: no reply.
 These are inferred from the replies only; no change in what the speaker did was observed (nobody was listening).
+
+### Heard test: squelch and volume frames (2026-12-20, user listening, dummy load)
+With squelch closed, `C1`/`C3` produced no audible change (nothing to hear). After `C0 30 30` (reply `J1`) and `C2 30 30` (reply `K1`) opened the squelch on both bands, stepping `C1 hh` and `C3 hh` with hh = 00, 10, 20, 3F (4 s apart) gave: noise when the squelch opened, then louder, louder still, then (at the first `C3` step) quieter, then louder and louder. The user's description has fewer changes than steps, so the per-step mapping is approximate.
+Reading: `C0`/`C2` = squelch level for the two bands (reply `J`/`K` = open flag); `C1`/`C3` = volume for the two bands, higher value louder, 00 quiet. Which of `C1`/`C3` is band A is not yet known (bands were not separated in the test), and the top of the range is unconfirmed. Body sends no reply to volume frames.
