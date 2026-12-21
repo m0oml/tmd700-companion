@@ -28,7 +28,9 @@ GPL-3.0-or-later. **Use a dummy load for anything that can transmit.**
 cargo run -p d700-panel --bin d700_live -- /dev/serial/by-id/<your-5V-uart> 8700
 ```
 
-then open <http://127.0.0.1:8700/head> (head replacement) or `/` (design mock-up with a live header).
+With no radio: `cargo run -p d700-panel --bin d700_live -- --sim 8700` serves the page from a simulated body.
+
+Then open <http://127.0.0.1:8700/head> (head replacement) or `/` (design mock-up with a live header).
 The page only accepts requests from `127.0.0.1`/`localhost`, and POSTs need an `X-D700: 1` header.
 
 Wiring (panel jack, 6-position modular, middle four contacts): 3 GND, 4 body TXD, 5 body RXD, 2 PB (about 10 V,
