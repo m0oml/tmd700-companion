@@ -548,3 +548,8 @@ Read through the page's menu walker (the earlier dump missed sub-group 1-3): `1-
 
 ### Meter field during transmit (2026-12-21)
 Band A keyed over COM (`TX 0`) for 1.8 s into the dummy load: panel `J` = 2 for the whole key-down time and **`L` = `20` (hex) at Low power; `70` at High power (earlier test)**, back to `00` after `RX`. So `L` (band A; `M` for band B) is a power bar: roughly Low 0x20, High 0x70 (Medium untested), scaled to a maximum of about 0x70. Band B, tuned to the same frequency, heard nothing through the dummy load (`K` = 0, `M` = 00), so the **receive S-meter scale is still unknown** (it needs a real signal; both fields idle at 00 on a quiet band). Band B and A were restored afterwards (B 430.000, A 145.500 VFO, High power).
+
+### Page checks with the TNC and visual scan (2026-12-21)
+- The page's APRS list card showed the stored stations while the TNC was on; the header chip reads `live · TNC APRS` from `Z` = 1 and field `3` (1 APRS, 2 packet).
+- **Leaving the LIST screen:** pressing the TNC key (`97`,`84`) while the list is up did not change `Z` for three presses (the `97` modifier stays pending in the list, so the next key is read as a list key), yet `Z` was 0 shortly after the third press; treat the exit from APRS screens as slow and unreliable until a clean exit key is found. COM `BUF` answered normally afterwards.
+- The visual scan card (F, `8B`) draws the 61 bars with the centre highlighted; stop it with F, `8B` again.

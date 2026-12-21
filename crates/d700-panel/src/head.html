@@ -201,7 +201,10 @@ function bandHtml(b,s){
  h+=chip(esc(text),'a')+(s.control_band===b?chip('CTRL','y'):'')+(s.tx_band===b?chip('TX BAND','y'):'');
  h+=chip(tx?'TRANSMIT':(open?'SQL OPEN':'SQL CLOSED'),tx?'r':(open?'g':''));
  if(tone)h+=chip(TONE[tone]||('T'+tone));if(shift)h+=chip('shift '+(SHIFT[shift]||shift));if(rev)h+=chip('REV','y');
- h+=chip(['HIGH','MED','LOW'][pw]||'?')+'</div>';
+ h+=chip(['HIGH','MED','LOW'][pw]||'?');
+ var ft=f[A?'N':'O']||'';if(ft.indexOf('\u0015')>=0)h+=chip('AM','y');
+ var fl=(f[A?'H':'I']||'');if(fl==='800')h+=chip('SCAN','y');if(fl==='400')h+=chip('MHz','y');
+ h+='</div>';
  var m=parseInt(f[A?'L':'M']||'0',16)||0;
  h+='<div class="meter" title="meter (hex '+m.toString(16)+')"><i style="width:'+Math.min(100,m*100/112)+'%"></i></div>';
  return h}
@@ -216,7 +219,7 @@ function menuName(a){if(!a)return '';var g=a[1],i=a[2],s=a[3],lv=a[4];
  var key=g==='1'?(lv==='0'?'1':('1-'+i+(lv==='1'?'':'-'+s))):(lv==='0'?g:g+'-'+s);
  return key+(L[key]?' · '+L[key]:'')}
 function render(s){S=s;var f=s.fields||{};
- $('link').textContent='live';$('link').className='';
+ $('link').textContent='live'+(f['Z']==='1'?' · TNC '+(f['3']==='2'?'packet':'APRS'):'');$('link').className='';
  $('bandA').innerHTML=bandHtml('A',s);$('bandB').innerHTML=bandHtml('B',s);
  var mode=f['2']||'0',t=$('scrTitle'),scr=$('scr'),ctl=$('scrCtl'),ex=$('scrExtra');ctl.innerHTML='';ex.innerHTML='';
  var L1=s.lines||{};
