@@ -538,3 +538,6 @@ Read through the page's menu walker (the earlier dump missed sub-group 1-3): `1-
 
 ### The web page can drive everything above (2026-12-21)
 `/head` runs the same sequences used in the research: menu jump, value edit, typing text (verified: `Hello !!` and `HELLO !!` into 1-1-1), tone frequency (`F`, `88`, knob, `8C`; verified against COM tone index 09 -> 11 -> 09), memory channel list and recall, squelch and volume frames (squelch verified: `/squelch/a/0` makes panel `J` = 1, `/squelch/a/16` closes it), tuning step (`/step/±1`, verified against COM step index 3 -> 2 -> 3) and go-to-frequency (learn the step with one click, then one knob frame; 146.000 wraps to 144.000 because it is the band edge).
+
+### DCS code select (2026-12-21)
+`88` (TONE) cycles band A's tone mode off -> tone (1) -> CTCSS (2) -> DCS (3) -> off. With the mode on DCS, F then `88` (T.SEL) shows the DCS code in the `N` text (`0023`) with `H?30`; the knob steps through valid codes (23 -> 25 -> 26 ...; the code list skips numbers), `8C` stores it and returns to the normal screen (`H000`). Tested and restored to tone mode 1 with the code left at 023. The CTCSS picker (earlier) uses `P8nn` for the index; the DCS picker has no index frame, so the app must read the code text.
