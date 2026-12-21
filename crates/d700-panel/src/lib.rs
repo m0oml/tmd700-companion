@@ -77,7 +77,7 @@ impl<T: Transport> PanelLink<T> {
         self.answering = false;
     }
 
-    /// Switch the radio off with `C4 13` and stop answering pings. The next [`wake`](Self::wake)
+    /// Switch the radio off with the `0x13` byte and stop answering pings. The next [`wake`](Self::wake)
     /// switches it on again.
     pub fn power_off(&mut self) -> Result<(), PanelError> {
         self.t.write_all(&panel::POWER_OFF)?;
@@ -280,7 +280,7 @@ mod tests {
             .transport()
             .written
             .iter()
-            .any(|f| f.as_slice() == [0xC4, 0x13, 0x0D]));
+            .any(|f| f.as_slice() == [0x13, 0x0D]));
         let mut again = l;
         again.answering = true;
         again.wake().unwrap();

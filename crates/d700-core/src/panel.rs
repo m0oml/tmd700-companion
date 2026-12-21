@@ -29,10 +29,11 @@ pub const PING: [u8; 2] = [0xFF, CR];
 pub const WAKE: [u8; 2] = [0xFF, CR];
 /// Power-on / initialise. Send about 0.15 s after [`WAKE`]; the body then sends its start-up dump.
 pub const POWER_ON: [u8; 3] = [0x80, 0x31, CR];
-/// Power off: `C4 13 CR`. Found 2026-12-21 by sweeping `C4 00..FF`: from a woken radio the heartbeat
-/// pings stop at once, the COM port answers `PS 0` and then falls silent, and no beep is sent. The
-/// neighbouring values `C4 12` and `C4 14` do nothing. Wake it again with [`WAKE`] and [`POWER_ON`].
-pub const POWER_OFF: [u8; 3] = [0xC4, 0x13, CR];
+/// Power off: the single byte `0x13` plus `CR`. Found 2026-12-21: from a woken radio any frame containing
+/// the byte `0x13` (tried alone, after `C4`, `C5` and `30`) stops the heartbeat pings at once and puts the
+/// radio in standby; `0x11` does not bring it back. It is most likely the head's POWER key code. Wake it
+/// again with [`WAKE`] and [`POWER_ON`]. Never put `0x13` in any other frame or sweep.
+pub const POWER_OFF: [u8; 2] = [0x13, CR];
 /// Delay between [`WAKE`] and [`POWER_ON`], in milliseconds.
 pub const WAKE_DELAY_MS: u64 = 150;
 
@@ -564,6 +565,6 @@ mod tests {
         assert_eq!(volume_frame(VolumeChannel::C1, 0x08), b"\xC108\r");
         assert_eq!(volume_frame(VolumeChannel::C3, 0xFF), b"\xC33F\r"); // capped at 0x3F
         assert_eq!(POWER_ON, [0x80, 0x31, 0x0D]);
-        assert_eq!(POWER_OFF, [0xC4, 0x13, 0x0D]);
+        assert_eq!(POWER_OFF, [0x13, 0x0D]);
     }
 }

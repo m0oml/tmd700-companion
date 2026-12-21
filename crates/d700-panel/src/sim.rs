@@ -66,7 +66,7 @@ impl SimBody {
                     self.pings_answered += 1;
                 }
             }
-            (Mode::Awake, [0xC4, 0x13]) => self.mode = Mode::Asleep,
+            (Mode::Awake, [0x13]) => self.mode = Mode::Asleep,
             (Mode::Awake, [0x85]) => self.out.extend(b";1\rR0CALL    \rF1\r".iter()),
             (Mode::Awake, [0x93]) => self.out.extend(b";1\rI800\r".iter()),
             (Mode::Awake, [0x94]) => self.out.extend(b";1\rI000\r".iter()),
