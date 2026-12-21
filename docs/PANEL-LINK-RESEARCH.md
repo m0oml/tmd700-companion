@@ -578,3 +578,6 @@ F then `8C` opens the DIM screen: field `N` text becomes `DIM   3` (then `DIM   
 
 ### Control panel on the designed UI (2026-12-21)
 The designed UI (`/`, also the app window) had only the header and a row of named keys, so it could not tune or set levels. It now has a panel above every tab: tune -10/-1/+1/+10 and the mouse wheel over a band's frequency, tuning step smaller/larger with a readout (measured from one knob click up and back), go-to MHz, VFO/MR/CALL/MHz, control A/B, TONE/REV/power/MUTE, TX A/B, scan, F, F (1 s), PM, MNU, OK, ESC, and squelch A/B and volume 1/2 sliders (the levels are not reported by the radio, so the sliders only set them). The body is now fluid instead of the mock-up's fixed 1280x800.
+
+### Handheld through a dummy load (2026-12-21)
+A handheld keyed with its antenna against the dummy load and coax opened band A's squelch (squelch frame level 10) in short, chattering bursts of 1 to 4 s: `J` = 1 and `L` = `70` (full scale) on each opening, `00` between; no openings in 55 s of no keying. So the signal arrives only weakly, and `L` showed no intermediate values at that level. Not yet measured: the meter and scope scale versus signal strength (needs a steadier or variable signal), and the scope's frequency spacing. Log: `captures/handheld-test-1.log` (local).
