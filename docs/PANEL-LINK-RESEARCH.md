@@ -521,3 +521,14 @@ Tested on 1-1-1 (power-on message). The earlier silence was a mix of a short wai
 ### PM row, and keys inside the APRS list (2026-12-21)
 - **PM row** (`81` then `88`..`8C`, TNC off): each sets panel field `7` to `10`, `20`, `30`, `40`, `50` (PM1..PM5 slot number x10; `7` = `50` at start-up) and sends `i`, `;n`, `Ì6`/`Ì7`, `j` and `=`; in this test band A's data did not change, band B's display moved to 144.000 for `8A` and stayed 430.000 otherwise. So the keys select the PM slot and the data may be applied to the control band only when the slot differs; the stored frequencies are not yet decoded.
 - **Inside the APRS LIST screen** the `97` modifier stays pending (field `4` = 2) and keys are navigation: `88` scrolls the list by one row, `83` by five rows (page); `81`, `8E`, `82` do nothing there and `8D` goes to the packet screen (`2G`). `8C` opens the station detail. The knob also scrolls. A dedicated exit key is still unknown; the screens clear when the TNC is turned off with COM `TNC 0` (APRS mode), which is what the tests used.
+
+### Text editor details, learned while building "type text" (2026-12-21)
+- **Edit frame:** `c01<n><...>` where `<n>` is the **cursor index** (0-based) and the text sits between `\x06` and `\x0f`; the `\x06` marks the start of the field, not the cursor. Blank cells are `\x14`.
+- **Cursor right (`8A`)** first answers with a short junk frame such as `c516`; the proper edit frame follows later. Code reading `c` must wait for a frame that contains `\x06` (and the new cursor index) before using it.
+- **Character sets** (the knob walks each in order; `83` switches set; sets cycle):
+  - set 0: `0`-`9`, `a`-`z` (first `83` from here shows `à`)
+  - set 1: accented letters `à`-`ÿ` (`à` is the entry point; then `á â ã ...`)
+  - set 2: space, then `! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~` and DEL.
+  Case (`84`) persists from the previous character, so a lowercase letter after a capital must be toggled back.
+- **After a cursor move the new cell** shows the previous cell's set; stepping the knob once reveals which set it is. The page's "type text" function works by feedback (read the cell, switch set with `83` until it is the right kind, step to the character, fix the case, move on); about 7 s per character because every key is confirmed by a fresh frame.
+- Verified on 1-1-1: typed `Hello !!` and then `HELLO !!` through the page; the radio stored both, final value `HELLO !!`.
