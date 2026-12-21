@@ -34,6 +34,26 @@ pub const POWER_ON: [u8; 3] = [0x80, 0x31, CR];
 /// radio in standby; `0x11` does not bring it back. It is most likely the head's POWER key code. Wake it
 /// again with [`WAKE`] and [`POWER_ON`]. Never put `0x13` in any other frame or sweep.
 pub const POWER_OFF: [u8; 2] = [0x13, CR];
+/// Lead byte of the tuning-knob frame (see [`knob_frame`]).
+pub const KNOB_LEAD: u8 = 0x8F;
+
+/// The tuning knob: `8F` + two ASCII hex digits + `CR`, the digits being a signed 8-bit step count
+/// (two's complement, uppercase): `+1` is `8F 30 31 0D`, `-1` is `8F 46 46 0D`, `0` does nothing.
+/// Found 2026-12-21 and checked on a real radio against COM `BUF`: it acts on the control band, moves the
+/// VFO by that many tuning steps (wrapping at the programmable-VFO edges), steps memory channels in
+/// memory mode, and in call mode copies the call channel to the VFO then steps. Same ASCII-hex payload
+/// style as the squelch and volume frames. Never send fewer or more than two digits.
+pub fn knob_frame(steps: i8) -> [u8; 4] {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let b = steps as u8;
+    [
+        KNOB_LEAD,
+        HEX[(b >> 4) as usize],
+        HEX[(b & 15) as usize],
+        CR,
+    ]
+}
+
 /// Delay between [`WAKE`] and [`POWER_ON`], in milliseconds.
 pub const WAKE_DELAY_MS: u64 = 150;
 
@@ -566,5 +586,12 @@ mod tests {
         assert_eq!(volume_frame(VolumeChannel::C3, 0xFF), b"\xC33F\r"); // capped at 0x3F
         assert_eq!(POWER_ON, [0x80, 0x31, 0x0D]);
         assert_eq!(POWER_OFF, [0x13, 0x0D]);
+        // Checked on the real radio: 8F 30 31 = +1 step, 8F 46 46 = -1, 8F 31 30 = +16, 8F 30 30 = none.
+        assert_eq!(knob_frame(1), [0x8F, 0x30, 0x31, 0x0D]);
+        assert_eq!(knob_frame(-1), [0x8F, 0x46, 0x46, 0x0D]);
+        assert_eq!(knob_frame(16), [0x8F, 0x31, 0x30, 0x0D]);
+        assert_eq!(knob_frame(0), [0x8F, 0x30, 0x30, 0x0D]);
+        assert_eq!(knob_frame(-16), [0x8F, 0x46, 0x30, 0x0D]);
+        assert_eq!(knob_frame(i8::MIN), [0x8F, 0x38, 0x30, 0x0D]);
     }
 }

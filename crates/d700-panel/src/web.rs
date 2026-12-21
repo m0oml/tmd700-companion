@@ -108,6 +108,10 @@ pub fn route(
             }
             let key = match &p[5..] {
                 "call" => Key::Call,
+                "vfo" => Key::Vfo,
+                "mr" => Key::Mr,
+                "tone" => Key::Tone,
+                "low" => Key::Low,
                 "rev" => Key::Reverse,
                 "scan_start" => Key::ScanStart,
                 "scan_stop" => Key::ScanStop,
@@ -120,6 +124,19 @@ pub fn route(
             match h.press(key) {
                 Ok(()) => text(200, "ok"),
                 Err(e) => text(500, &e.to_string()),
+            }
+        }
+        ("POST", p) if p.starts_with("/tune/") => {
+            if x_d700 != "1" {
+                return text(403, "missing X-D700 header");
+            }
+            // Signed step count, -127..=127 (the knob frame carries one signed byte).
+            match p[6..].parse::<i8>() {
+                Ok(n) if n != i8::MIN => match h.tune(n) {
+                    Ok(()) => text(200, "ok"),
+                    Err(e) => text(500, &e.to_string()),
+                },
+                _ => text(400, "steps must be a whole number from -127 to 127"),
             }
         }
         _ => text(404, "not found"),

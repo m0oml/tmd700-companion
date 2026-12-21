@@ -7,14 +7,14 @@
   var bar = document.createElement('div');
   bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin-left:auto;padding-bottom:6px;font-size:12px;color:#8892a2';
   bar.innerHTML = '<span>Panel link keys:</span>' +
-    [['call','CALL'],['ctrl_a','Control A'],['ctrl_b','Control B'],['tx_a','TX A'],['tx_b','TX B'],['rev','REV'],['scan_start','Scan'],['scan_stop','Stop scan']]
+    [['t:-10','−10'],['t:-1','−1'],['t:1','+1'],['t:10','+10'],['vfo','VFO'],['mr','MR'],['call','CALL'],['tone','TONE'],['low','LOW'],['ctrl_a','Control A'],['ctrl_b','Control B'],['tx_a','TX A'],['tx_b','TX B'],['rev','REV'],['scan_start','Scan'],['scan_stop','Stop scan']]
       .map(function (k) { return '<button data-k="' + k[0] + '" style="padding:5px 12px;border-radius:7px;border:0;background:#252b35;color:#c3cde0;cursor:pointer">' + k[1] + '</button>'; }).join('') +
     '<span id="lv-msg" style="min-width:90px"></span>';
   document.querySelector('.tabs').appendChild(bar);
   bar.addEventListener('click', function (e) {
     var k = e.target.getAttribute && e.target.getAttribute('data-k');
     if (!k) return;
-    fetch('/key/' + k, { method: 'POST', headers: { 'X-D700': '1' } })
+    fetch(k.indexOf('t:') === 0 ? '/tune/' + k.slice(2) : '/key/' + k, { method: 'POST', headers: { 'X-D700': '1' } })
       .then(function (r) { return r.text(); })
       .then(function (t) { document.getElementById('lv-msg').textContent = k + ': ' + t; });
   });

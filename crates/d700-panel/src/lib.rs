@@ -77,6 +77,13 @@ impl<T: Transport> PanelLink<T> {
         self.answering = false;
     }
 
+    /// Turn the tuning knob by `steps` tuning steps (negative = down) on the control band.
+    pub fn tune(&mut self, steps: i8) -> Result<(), PanelError> {
+        self.t.write_all(&panel::knob_frame(steps))?;
+        self.pump(Duration::from_millis(300))?;
+        Ok(())
+    }
+
     /// Switch the radio off with the `0x13` byte and stop answering pings. The next [`wake`](Self::wake)
     /// switches it on again.
     pub fn power_off(&mut self) -> Result<(), PanelError> {
@@ -164,6 +171,7 @@ enum Cmd {
     Key(Key),
     Squelch(Band, u8),
     Volume(VolumeChannel, u8),
+    Tune(i8),
     Stop,
 }
 
@@ -193,6 +201,12 @@ impl PanelHandle {
     pub fn set_volume(&self, channel: VolumeChannel, level: u8) -> Result<(), PanelError> {
         self.tx
             .send(Cmd::Volume(channel, level))
+            .map_err(|_| PanelError::Stopped)
+    }
+    /// Turn the tuning knob by `steps` tuning steps on the control band (negative = down).
+    pub fn tune(&self, steps: i8) -> Result<(), PanelError> {
+        self.tx
+            .send(Cmd::Tune(steps))
             .map_err(|_| PanelError::Stopped)
     }
     pub fn stop(mut self) {
@@ -226,6 +240,7 @@ impl<T: Transport + Send + 'static> PanelLink<T> {
                     Cmd::Key(k) => self.press(k),
                     Cmd::Squelch(b, l) => self.set_squelch(b, l),
                     Cmd::Volume(ch, l) => self.set_volume(ch, l),
+                    Cmd::Tune(n) => self.tune(n),
                 };
                 if r.is_err() {
                     return;
@@ -268,6 +283,19 @@ mod tests {
         assert!(t.pings_sent >= 15, "sent {}", t.pings_sent);
         assert_eq!(t.pings_sent, t.pings_answered);
         assert!(t.is_awake());
+    }
+
+    #[test]
+    fn tune_writes_the_knob_frame() {
+        let mut l = PanelLink::new(SimBody::new());
+        l.wake().unwrap();
+        l.tune(1).unwrap();
+        l.tune(-1).unwrap();
+        l.tune(16).unwrap();
+        let w = &l.transport().written;
+        assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x30, 0x31, 0x0D]));
+        assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x46, 0x46, 0x0D]));
+        assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x31, 0x30, 0x0D]));
     }
 
     #[test]

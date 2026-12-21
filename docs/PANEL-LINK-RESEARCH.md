@@ -387,3 +387,16 @@ Dummy load confirmed by the user (150 W 20 dB attenuator plus a 20 W load), so P
 - **`ST` takes a parameter to set**: `ST 0` set the step index to 0 (it did not read it). Read the step with `FQ` (`FQ 00145500000,<step index>`) or `BUF`. Restored afterwards.
 - `A1`/`A3` toggle panel field `2` (`2C`/`2B` then `20`) with an `f` frame; `A4` makes the COM port stop answering until `B0` is sent (`2I`), which looks like a menu-like mode that disables COM. Unnamed.
 - **Manual (mic keys):** the mic plugs into the head, so Mic [UP]/[DWN] (raise/lower the frequency, memory channel or menu number; holding repeats), the PF keys and the MC-53DM keypad must all reach the body as codes over the panel link. Direct frequency entry is: [BAND SEL], [VFO], Mic [ENTER] (a PF key set to ENTER in menu 1-8-x), then digits. None of those codes has been identified; they are the best remaining targets for the knob problem, since Mic [UP]/[DWN] would give one-step tuning.
+
+### THE TUNING KNOB FRAME FOUND (2026-12-21): `8F` + two ASCII hex digits
+**`8F hh CR` where `hh` are two uppercase ASCII hex digits holding a signed 8-bit step count.** `8F 30 31 0D` = +1 step, `8F 46 46 0D` = -1, `8F 31 30 0D` = +16, `8F 46 30 0D` = -16, `8F 30 30 0D` = nothing. Same ASCII-hex payload style as the squelch and volume frames.
+How it was found: the first-byte-only sweeps had excluded `8F` because it moves the frequency by itself. Sending `8F` followed by every second byte (`captures/` log, local) gave different frequency deltas; a repeat showed the result depended on the payload, and the ASCII hex digits `30 31` etc. gave exact counts. The "bare 8F steps down 48 steps" effect was the radio parsing a frame with no digits.
+Verified on the real radio against COM `BUF`/`VMC`:
+- Acts on the **control band** (`8D`/`8E`). Band B, control B: `+2` / `-2` moved it between memory channels (430.000 and 433.500).
+- **VFO mode:** moves by that many **tuning steps** (step 12.5 kHz here: +1 = +12.5 kHz), wrapping at the programmable-VFO edges (`7F` = +127 steps from 145.000 wrapped to 144.5875).
+- **Memory mode:** steps memory channels (band A 433.500 -> 145.500 -> back).
+- **Call mode:** the first step copies the call channel into the VFO and steps once (430.000 -> 430.025, `VMC` 3 -> 0), exactly as the manual describes.
+- Through the Rust path (`PanelHandle::tune`, `POST /tune/<n>`), `+2 -2 +16 -16 +1 -1` all moved band A as expected with a 2.5 s settle; the link thread applies a command about a second after the request.
+Code: `panel::knob_frame(i8)`, `PanelLink::tune`, `PanelHandle::tune`, route `/tune/<-127..127>` (needs the `X-D700` header), live page buttons -10/-1/+1/+10, plus VFO, MR, CALL, TONE, LOW buttons.
+**Consequence:** arbitrary frequencies reach the panel link alone: pick the tuning step size (the grid), then send step counts. What is still missing is a way to choose the tuning step from the panel link (it is not changed by any key found so far; COM `ST n` sets it). 12.5 kHz covers UK 2 m channels (144.800 is on the grid).
+Other results of the same hour: pairs sweep (leads `82`-`B8` x 256 second bytes) found nothing else; answering heartbeat pings with `FF vv` is accepted and does nothing; COM `UP`/`DW` step one tuning step.
