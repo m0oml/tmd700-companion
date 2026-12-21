@@ -173,6 +173,7 @@ pub fn route(
                 "ctrl_b" => Key::ControlB,
                 "tx_a" => Key::TxBandA,
                 "tx_b" => Key::TxBandB,
+                "esc" => Key::Escape,
                 _ => return text(404, "unknown key"),
             };
             match h.press(key) {

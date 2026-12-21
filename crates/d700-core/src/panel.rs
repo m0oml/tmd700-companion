@@ -214,6 +214,9 @@ pub enum Key {
     Ok,
     /// `0x82`: [MNU]: opens and closes the menu (field `2` = 2 while open).
     Menu,
+    /// `0x81`: cancels a menu edit and closes the menu. The same code is the [PM] modifier outside the
+    /// menu (see `Pm`).
+    Escape,
     /// `0x81`: [PM] modifier; the next key `0x88`..`0x8C` recalls PM1..PM5.
     Pm,
     /// `0x97`: [F] held for 1 s; the next key is read in the second row (`0x84` TNC, `0x88` LIST,
@@ -238,6 +241,7 @@ impl Key {
             Key::Mute => 0x8B,
             Key::Ok => 0x8C,
             Key::Menu => 0x82,
+            Key::Escape => 0x81,
             Key::Pm => 0x81,
             Key::FunctionLong => 0x97,
             Key::Vfo => 0x83,
