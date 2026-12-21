@@ -325,3 +325,7 @@ Radio put in standby (panel heartbeat stopped, 30 s wait; DC supply stayed on), 
 - **`PS 1` powers the radio on over COM** (pytmd700 is right; K7JAR's "can only turn off" is wrong for this unit). It echoed `PS 1`, sent a short `\ri\r` toward the panel jack, and the next `ID` answered `ID TM-D700`.
 - With no panel link at all, polling `ID` and `PS` every ~15 s for about three minutes got an answer every time (`PS 1`). It is not yet known whether the polling is what keeps it alive; how long it stays on with the COM port completely idle was not tested.
 - So the COM port can wake the radio and talk to it on its own; the panel link is needed only for what COM cannot do (the head view and its keys).
+
+### Encoder sweep, round 4 (2026-12-21): negative
+Leads `C4`-`CF` (C0-C3 are the known squelch/volume frames and were skipped) against all 256 raw payload bytes, `lead val CR`, fresh wake, band A selected as control band (`8D`) on a VFO frequency, volume muted and squelch closed, 0.13 s between frames. **No frequency or text frame changed.** The only reply in 3072 frames was one `;2` beep during `C5`, which did not reproduce on a second pass over `C5`. Log: `captures/encoder-sweep-*.log` (local).
+Together with rounds 1-3 this rules out `Cx hh` raw-byte encoder frames in `C4`-`CF`. Not ruled out: multi-byte payloads on these leads, encoder steps that need a state the body only has after a menu or key sequence, frames that need a different terminator, or a lead outside `C0`-`CF` with a raw payload (only `01`/`FF` were tried there).
