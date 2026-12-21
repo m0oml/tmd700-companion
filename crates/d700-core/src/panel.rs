@@ -8,7 +8,16 @@
 //! followed by an ASCII payload. `FF` alone is the heartbeat ping, which the head must answer
 //! with `FF 0D`.
 
-use crate::model::{Band, Power};
+use crate::model::{Band, Power, Shift};
+
+/// What a band's tone setting is (panel fields `@`/`A`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToneMode {
+    Off,
+    Tone,
+    Ctcss,
+    Dcs,
+}
 use std::collections::BTreeMap;
 
 pub const BAUD: u32 = 57_600;
@@ -58,10 +67,10 @@ pub enum Frame {
     Scan(String),
     /// `F`: function-key flag (likely).
     Function(bool),
-    /// `@`: active band (likely): 1 = A, 2 = B.
-    ActiveBand(u8),
-    /// `C`: transmit power level of the control band (likely): 0 High, 1 Medium, 2 Low. The key
-    /// `0x8A` cycles it 0 -> 1 -> 2, like the LOW key.
+    /// `@`: band A tone mode (checked over COM): 0 off, 1 tone, 2 CTCSS, 3 DCS. Band B uses `A`.
+    ToneA(u8),
+    /// `C`: band B transmit power (checked over COM): 0 High, 1 Medium, 2 Low. Band A uses `B`. The
+    /// key `0x8A` cycles the control band's power, like the LOW key.
     PowerLevel(Power),
     /// Any other frame: command character and raw payload. Most of the dump is still undecoded.
     Other { code: char, payload: String },
@@ -130,7 +139,7 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
         '@' => payload
             .trim()
             .parse()
-            .map(Frame::ActiveBand)
+            .map(Frame::ToneA)
             .unwrap_or_else(|_| other()),
         'C' => Power::from_digit(payload.trim()).map_or_else(other, Frame::PowerLevel),
         _ => other(),
@@ -143,9 +152,9 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
 pub enum Key {
     /// `0x85`: very likely the CALL key (the band text became "CALL").
     Call,
-    /// `0x88`: probably MHz (guess: it cycles field `A` through 0, 1, 2, like the manual's MHz key:
-    /// off, 1 MHz steps, 10 MHz steps). Earlier notes called it band select; that was wrong.
-    Mhz,
+    /// `0x88`: the TONE key (field `A`, band B's tone mode, cycles 0, 1, 2 on each press, and `A` was
+    /// confirmed over COM to be the tone mode: 0 off, 1 tone, 2 CTCSS, 3 DCS).
+    Tone,
     /// `0x89`: likely the F (function) key.
     Function,
     /// `0x8D`: selects band A as the control band (the band the other keys act on).
@@ -173,7 +182,7 @@ impl Key {
     pub fn code(self) -> u8 {
         match self {
             Key::Call => 0x85,
-            Key::Mhz => 0x88,
+            Key::Tone => 0x88,
             Key::Function => 0x89,
             Key::Low => 0x8A,
             Key::ControlA => 0x8D,
@@ -237,7 +246,7 @@ pub struct PanelState {
     pub squelch_open_b: Option<bool>,
     pub scanning: Option<bool>,
     pub function: Option<bool>,
-    pub active_band: Option<u8>,
+    pub tone_a: Option<u8>,
     pub power: Option<Power>,
     /// Latest raw payload of every state frame, keyed by its command character. Lets a UI show fields
     /// we have not decoded. Bitfield-like ones seen so far: `4` (bits 1, 2, 8 toggled by keys 87,
@@ -259,6 +268,42 @@ impl PanelState {
             }
         }
         self.apply(&parse_frame(raw))
+    }
+
+    /// Tone mode of a band (fields `@` for A and `A` for B, checked over COM).
+    pub fn tone_mode(&self, band: Band) -> Option<ToneMode> {
+        let v = self.field_bits(if band == Band::A { '@' } else { 'A' })?;
+        Some(match v {
+            0 => ToneMode::Off,
+            1 => ToneMode::Tone,
+            2 => ToneMode::Ctcss,
+            3 => ToneMode::Dcs,
+            _ => return None,
+        })
+    }
+
+    /// Offset direction of a band (fields `D` for A and `E` for B, checked over COM).
+    pub fn shift(&self, band: Band) -> Option<Shift> {
+        match self.field_bits(if band == Band::A { 'D' } else { 'E' })? {
+            0 => Some(Shift::Simplex),
+            1 => Some(Shift::Plus),
+            2 => Some(Shift::Minus),
+            _ => None,
+        }
+    }
+
+    /// Reverse flag of a band (fields `F` for A and `G` for B, checked over COM).
+    pub fn reverse(&self, band: Band) -> Option<bool> {
+        Some(self.field_bits(if band == Band::A { 'F' } else { 'G' })? != 0)
+    }
+
+    /// Transmit power of a band (fields `B` for A and `C` for B, checked over COM).
+    pub fn tx_power(&self, band: Band) -> Option<Power> {
+        Power::from_digit(
+            self.fields
+                .get(&if band == Band::A { 'B' } else { 'C' })?
+                .trim(),
+        )
     }
 
     /// Control band, from field `=` (value 3 = band B, 0 = band A; seen as 0, 3, 4, 7). Likely:
@@ -318,7 +363,7 @@ impl PanelState {
             } => self.squelch_open_b = Some(*open),
             Frame::Scan(p) => self.scanning = Some(p.trim() != "000" && !p.trim().is_empty()),
             Frame::Function(f) => self.function = Some(*f),
-            Frame::ActiveBand(b) => self.active_band = Some(*b),
+            Frame::ToneA(b) => self.tone_a = Some(*b),
             Frame::PowerLevel(p) => self.power = Some(*p),
             Frame::WakeAck | Frame::Other { .. } => {}
         }
@@ -405,7 +450,7 @@ mod tests {
             }
         );
         assert_eq!(parse_frame(b"F1"), Frame::Function(true));
-        assert_eq!(parse_frame(b"@2"), Frame::ActiveBand(2));
+        assert_eq!(parse_frame(b"@2"), Frame::ToneA(2));
         assert_eq!(parse_frame(b";1"), Frame::Beep(1));
         assert_eq!(parse_frame(b""), Frame::WakeAck);
         assert_eq!(parse_frame(&[0xFF]), Frame::Ping);
@@ -426,6 +471,30 @@ mod tests {
         assert_eq!(st.power, Some(Power::Low));
         assert_eq!(Key::Low.frame(), [0x8A, 0x0D]);
         assert_eq!((Key::Vfo.code(), Key::Mr.code()), (0x83, 0x84));
+    }
+
+    #[test]
+    fn per_band_settings_come_from_their_fields() {
+        // Field letters were mapped over COM on the real radio (2026-12-21).
+        let mut st = PanelState::default();
+        for f in [&b"@2"[..], b"A3", b"D1", b"E2", b"F1", b"G0", b"B2", b"C0"] {
+            st.apply_bytes(f);
+        }
+        assert_eq!(st.tone_mode(Band::A), Some(ToneMode::Ctcss));
+        assert_eq!(st.tone_mode(Band::B), Some(ToneMode::Dcs));
+        assert_eq!(
+            (st.shift(Band::A), st.shift(Band::B)),
+            (Some(Shift::Plus), Some(Shift::Minus))
+        );
+        assert_eq!(
+            (st.reverse(Band::A), st.reverse(Band::B)),
+            (Some(true), Some(false))
+        );
+        assert_eq!(
+            (st.tx_power(Band::A), st.tx_power(Band::B)),
+            (Some(Power::Low), Some(Power::High))
+        );
+        assert_eq!(PanelState::default().tone_mode(Band::A), None);
     }
 
     #[test]

@@ -43,7 +43,7 @@ fn opt_str(v: &Option<String>) -> String {
 
 pub fn state_json(s: &PanelState) -> String {
     format!(
-        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"active_band\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"beeps\":{},\"pings\":{}}}",
+        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"beeps\":{},\"pings\":{}}}",
         opt_str(&s.power_on_message),
         opt(s.freq_a_hz),
         opt(s.freq_b_hz),
@@ -53,7 +53,7 @@ pub fn state_json(s: &PanelState) -> String {
         opt(s.squelch_open_b),
         opt(s.scanning),
         opt(s.function),
-        opt(s.active_band),
+        opt(s.tone_a),
         s.power.map_or("null".into(), |p| format!("\"{p:?}\"")),
         s.control_band().map_or("null".into(), |b| format!("\"{b:?}\"")),
         s.tx_band().map_or("null".into(), |b| format!("\"{b:?}\"")),

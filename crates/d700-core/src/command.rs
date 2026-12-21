@@ -82,31 +82,35 @@ impl Command {
             Id => "ID".into(),
             Fq => "FQ".into(),
             GetBuf(b) => format!("BUF {}", b.digit()),
-            SetBuf { band, state } => format!(
-                "BUF {},{},{},{},{},{},{},{},{},{:02},{:04},{:02},{:09},{},{}",
-                band.digit(),
-                state.channel,
-                freq11(state.freq_hz),
-                state.step_index,
-                match state.shift {
+            SetBuf { band, state } => {
+                let shift = match state.shift {
                     Shift::Simplex => 0,
                     Shift::Plus => 1,
                     Shift::Minus => 2,
-                },
-                state.reverse as u8,
-                state.tone as u8,
-                state.ctcss as u8,
-                state.dcs as u8,
-                state.tone_index,
-                state.dcs_index,
-                state.ctcss_index,
-                state.offset_hz,
-                match state.mode {
-                    Mode::Fm => 0,
-                    Mode::Am => 1,
-                },
-                state.lockout as u8
-            ),
+                };
+                // 13-field VFO form: the one the real radio sends for a VFO band and accepted as a
+                // write (verified 2026-12-21). Only a band in VFO mode (channel "000") is supported;
+                // the memory-channel form is unverified and is not produced.
+                format!(
+                    "BUF {},{},{},{},{},{},{},{},{:02},{:04},{:02},{:09},{}",
+                    band.digit(),
+                    freq11(state.freq_hz),
+                    state.step_index,
+                    shift,
+                    state.reverse as u8,
+                    state.tone as u8,
+                    state.ctcss as u8,
+                    state.dcs as u8,
+                    state.tone_index,
+                    state.dcs_index,
+                    state.ctcss_index,
+                    state.offset_hz,
+                    match state.mode {
+                        Mode::Fm => 0,
+                        Mode::Am => 1,
+                    }
+                )
+            }
             GetPower(b) => format!("PC {}", b.digit()),
             SetPower(b, p) => format!("PC {},{}", b.digit(), p.digit()),
             GetVolume(b) => format!("AG {}", b.digit()),
@@ -132,6 +136,13 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_buf_matches_the_real_radios_13_field_form() {
+        let wire = "BUF 0,00145500000,3,0,0,1,0,0,09,0010,09,000600000,0";
+        let (b, state) = crate::reply::parse_buf(&wire[4..]).unwrap();
+        assert_eq!(Command::SetBuf { band: b, state }.encode(), wire);
+    }
 
     #[test]
     fn reads_are_reads() {

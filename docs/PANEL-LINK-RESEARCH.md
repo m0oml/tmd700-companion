@@ -302,3 +302,19 @@ Each setting was changed over COM with `BUF`/`PC`, the panel link watched, then 
 - This corrects the earlier guess that `@` was a control-band marker: it is the tone mode, which fits `@` changing after keys 84 and 88 (one of them is probably TONE).
 - **The COM port answers only while the radio is awake over the panel link.** With the heartbeat stopped for 20 s the COM port was silent (CTS high, no reply). The radio also sends an unsolicited `PS 1` line on COM as it wakes. The app should always keep the panel link up, which it needs anyway.
 - A write over COM works: `BUF` writes in the 15-field form were NOT used (the tool writes back the 13-field form it read), and the radio accepted them and restored band A exactly. So the 13-field form is the one to use for VFO writes.
+
+### Band B field names and the tone key (2026-12-21, `field_map.py --go --band 1`)
+Same method as band A; band B's `BUF` and power were identical afterwards.
+
+| Setting | Band A field | Band B field |
+|---|---|---|
+| offset direction (0 none, 1 plus, 2 minus) | `D` | `E` |
+| reverse | `F` | `G` |
+| tone mode (0 off, 1 tone, 2 CTCSS, 3 DCS) | `@` | `A` |
+| TX power (0 High, 1 Medium, 2 Low) | `B` | `C` |
+
+- Tuning step changes no panel field; AM changed no band B field (band A's frequency frame changed instead: its `.` became `0x15`).
+- Key `0x88` cycles field `A` (band B's tone mode), so it is the **TONE key** (`Key::Tone`; it acted on band B because band B was the control band). `Key::Mhz` is gone.
+- `@` is band A's tone mode, not an active-band marker; the decoder's `ActiveBand` became `ToneA`. Typed accessors: `PanelState::{tone_mode, shift, reverse, tx_power}(band)`.
+- `command.rs`: `Command::SetBuf` now encodes the 13-field VFO form (a test checks it reproduces the radio's own `BUF` reply byte for byte). The memory-channel form is not produced.
+- Open lead: the pytmd700 project (Python 2) is said to power the radio on over RS-232 with `PS 1` and keep it alive. The reference notes conflict (K7JAR: `PS` can only turn off). Untested here. If `PS 1` works, the COM port can wake the radio, but the COM port only answered while the panel link was running, so the panel link remains the main route.
