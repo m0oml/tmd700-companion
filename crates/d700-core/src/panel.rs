@@ -371,6 +371,39 @@ impl PanelState {
         u32::from_str_radix(self.fields.get(&code)?.trim(), 16).ok()
     }
 
+    /// The menu item on screen, from the `b` frame (`b0 G I S L 00`): `(group, item, sub, level)`
+    /// as the raw characters, or `None` while the menu is closed. Menu number is `G-I-S` for group 1
+    /// and `G-S` for groups 2 and 3. Level 0 and 1 are lists, 2 shows a value, 3 is editing.
+    pub fn menu_address(&self) -> Option<(char, char, char, char)> {
+        if self.field_bits('2') != Some(2) {
+            return None;
+        }
+        let mut c = self.fields.get(&'b')?.chars();
+        c.next()?;
+        Some((c.next()?, c.next()?, c.next()?, c.next()?))
+    }
+
+    /// The value text of the menu item on screen (the `c` frame, `000` then 15 right-aligned characters).
+    pub fn menu_value(&self) -> Option<String> {
+        let v = self.fields.get(&'c')?;
+        Some(v.get(3..)?.trim().to_string())
+    }
+
+    /// Memory channel shown in the `P` frame: its marker (`<` stored, `:` empty, `0` recalled,
+    /// `8` tone index) and the number text.
+    pub fn memory_channel(&self) -> Option<(char, u32)> {
+        let p = self.fields.get(&'P')?;
+        let mut c = p.chars();
+        let marker = c.next()?;
+        let n: u32 = c.as_str().trim().parse().ok()?;
+        Some((marker, n))
+    }
+
+    /// Whether a band is transmitting (`J` for band A and `K` for band B are 2 while transmitting).
+    pub fn transmitting(&self, band: Band) -> bool {
+        self.field_bits(if band == Band::A { 'J' } else { 'K' }) == Some(2)
+    }
+
     /// Fold one frame in. Returns `true` if a pinged heartbeat answer is due.
     pub fn apply(&mut self, frame: &Frame) -> bool {
         match frame {
@@ -608,5 +641,24 @@ mod tests {
         assert_eq!(knob_frame(0), [0x8F, 0x30, 0x30, 0x0D]);
         assert_eq!(knob_frame(-16), [0x8F, 0x46, 0x30, 0x0D]);
         assert_eq!(knob_frame(i8::MIN), [0x8F, 0x38, 0x30, 0x0D]);
+    }
+
+    #[test]
+    fn menu_memory_and_transmit_accessors() {
+        let mut st = PanelState::default();
+        st.apply_bytes(b"22");
+        st.apply_bytes(b"b0112200");
+        st.apply_bytes(b"c000          LEVEL  8");
+        assert_eq!(st.menu_address(), Some(('1', '1', '2', '2')));
+        assert_eq!(st.menu_value().as_deref(), Some("LEVEL  8"));
+        st.apply_bytes(b"20");
+        assert_eq!(st.menu_address(), None);
+        st.apply_bytes(b"P<  2");
+        assert_eq!(st.memory_channel(), Some(('<', 2)));
+        st.apply_bytes(b"P:  3");
+        assert_eq!(st.memory_channel(), Some((':', 3)));
+        st.apply_bytes(b"J2");
+        assert!(st.transmitting(Band::A));
+        assert!(!st.transmitting(Band::B));
     }
 }

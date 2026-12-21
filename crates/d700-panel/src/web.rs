@@ -7,7 +7,7 @@
 //! this server never approves).
 
 use crate::PanelHandle;
-use d700_core::panel::{Key, PanelState};
+use d700_core::panel::{Band, Key, PanelState};
 
 /// The mock-up page with the live script appended. The mock-up itself is unchanged on disk.
 pub const PAGE: &str = include_str!("../../../ui/design/app-demo.html");
@@ -43,7 +43,7 @@ fn opt_str(v: &Option<String>) -> String {
 
 pub fn state_json(s: &PanelState) -> String {
     format!(
-        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"reverse_a\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"beeps\":{},\"pings\":{}}}",
+        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"reverse_a\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"transmitting_a\":{},\"transmitting_b\":{},\"menu\":{},\"menu_value\":{},\"memory_marker\":{},\"memory_channel\":{},\"beeps\":{},\"pings\":{}}}",
         opt_str(&s.power_on_message),
         opt(s.freq_a_hz),
         opt(s.freq_b_hz),
@@ -57,6 +57,13 @@ pub fn state_json(s: &PanelState) -> String {
         s.power.map_or("null".into(), |p| format!("\"{p:?}\"")),
         s.control_band().map_or("null".into(), |b| format!("\"{b:?}\"")),
         s.tx_band().map_or("null".into(), |b| format!("\"{b:?}\"")),
+        s.transmitting(Band::A),
+        s.transmitting(Band::B),
+        s.menu_address()
+            .map_or("null".into(), |(g, i, sub, l)| json_str(&format!("{g}{i}{sub}{l}"))),
+        s.menu_value().map_or("null".into(), |v| json_str(&v)),
+        s.memory_channel().map_or("null".into(), |(m, _)| json_str(&m.to_string())),
+        s.memory_channel().map_or("null".into(), |(_, n)| n.to_string()),
         s.beeps,
         s.pings
     )
