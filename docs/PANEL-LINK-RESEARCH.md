@@ -561,3 +561,8 @@ In the LIST screen (field `2` = 3, field `4` = 2) each key was tried in a fresh 
 - `8A` switches the list view: frames `o2`, then `o21`..`o25` rows (the same stations as `o1`; probably a second list ordering), pressed again it goes back (`o1`, `o11`...).
 - `89` scrolls the list and `88` / `83` as noted (row / page).
 The earlier "pressing TNC three times turned it off" was a lagging COM-side or panel effect, not a reliable exit; to turn the TNC off use F to leave the screen first, then `97`,`84` (twice if the radio is in APRS mode: APRS -> packet -> off).
+
+### Whole-menu read from the page (2026-12-21)
+The page's "read all menu settings" button walked every group with the knob and read 75 items (1-1-1 .. 1-9-7, 2-1 .. 2-9, 3-1 .. 3-P) in about 8 minutes, then escaped the menu. Defaults seen on this radio include: 1-2-3 SPEAKER MODE1, 1-4-1 AUTO PM STORE ON, 1-5-2 FAST, 1-5-3 500 ms, 1-6-2 DATA (RX) BAND, 1-6-5 UTC, 1-7-1 0.60 MHz, 1-7-2 AUTO OFFSET ON, 1-7-3 CALL (1750 KEY), 1-7-4 TX HOLD OFF, 1-8-1..4 PF1..PF4 = A/B, MR, VFO, 1750, 1-9-1 TIME (SCAN RESUME), 1-9-2 MODE 2: 61ch (VISUAL SCAN), 1-9-4 10 min, 3-C MANUAL, 3-D 3 min, 3-F ALL, 3-G km, 3-H C, 3-J 1200 bps.
+Note: **PF4 is mapped to 1750**, so the mic's PF4 key sends the burst; the head's CALL key stays CALL.
+After the walk the panel stream once turned to garbage (the body kept answering the heartbeat but frames were corrupt and COM returned nothing); stopping the server, waiting about 20 s and re-waking cleanly recovered it, then the usual restore (TNC 0, DL 1, band A BASE, B 430.000) was applied.
