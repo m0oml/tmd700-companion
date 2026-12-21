@@ -21,11 +21,20 @@ fn band(s: &str) -> Option<Band> {
     Band::from_digit(s.trim())
 }
 
-/// `BUF b,ccc,fffffffffff,s,h,r,t,c,d,nn,dddd,cc,ooooooooo,a,l` (the part after `BUF `).
+/// The data after `BUF `. Two forms exist:
+/// * 13 fields, as the real radio sends for a band in VFO mode (checked on a TM-D700, 2026-12-21):
+///   `b,fffffffffff,s,h,r,t,c,d,nn,dddd,cc,ooooooooo,a`; channel is taken as "000" and lockout as off.
+/// * 15 fields as the community documents describe, with the channel after `b` and lockout at the end
+///   (probably what a band on a memory channel sends; not yet seen).
 pub fn parse_buf(data: &str) -> Option<(Band, BandState)> {
-    let f: Vec<&str> = data.split(',').map(str::trim).collect();
-    if f.len() < 15 {
-        return None;
+    let mut f: Vec<&str> = data.split(',').map(str::trim).collect();
+    match f.len() {
+        13 => f.insert(1, "000"),
+        15 => {}
+        _ => return None,
+    }
+    if f.len() == 14 {
+        f.push("0");
     }
     let flag = |s: &str| s == "1";
     let shift = match f[4] {
@@ -218,6 +227,37 @@ mod tests {
             parse_reply(&Command::SetTnc(1), "TNC 1").unwrap(),
             Reply::Ack
         );
+    }
+
+    #[test]
+    fn real_radio_vfo_reply_has_13_fields() {
+        // Captured from a real TM-D700 (captures/com-20261221-105032.log).
+        let r = parse_reply(
+            &Command::GetBuf(Band::A),
+            "BUF 0,00145500000,3,0,0,1,0,0,09,0010,09,000600000,0",
+        )
+        .unwrap();
+        let Reply::Band(b, s) = r else {
+            panic!("not a band reply")
+        };
+        assert_eq!(b, Band::A);
+        assert_eq!(
+            (s.channel.as_str(), s.freq_hz, s.step_index),
+            ("000", 145_500_000, 3)
+        );
+        assert!(s.tone && !s.reverse && !s.ctcss && !s.dcs && !s.lockout);
+        assert_eq!(
+            (s.tone_index, s.dcs_index, s.ctcss_index, s.offset_hz),
+            (9, 10, 9, 600_000)
+        );
+        let Reply::Band(_, s1) = parse_reply(
+            &Command::GetBuf(Band::B),
+            "BUF 1,00430000000,6,0,0,0,0,0,09,0010,09,001600000,0",
+        )
+        .unwrap() else {
+            panic!()
+        };
+        assert_eq!((s1.freq_hz, s1.offset_hz), (430_000_000, 1_600_000));
     }
 
     #[test]

@@ -19,8 +19,9 @@ import argparse, contextlib, datetime, io, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# BUF fields after the band digit: ccc,freq,step,shift,rev,tone,ctcss,dcs,nn,dddd,cc,offset,mode,lockout
-IDX = {"channel": 1, "freq": 2, "step": 3, "shift": 4, "reverse": 5, "tone": 6, "ctcss": 7, "dcs": 8, "mode": 13}
+# Real radio, band in VFO mode (13 fields, seen 2026-12-21): b,freq,step,shift,rev,tone,ctcss,dcs,nn,dddd,cc,offset,mode
+# Documented long form (15 fields): b,ccc,freq,step,shift,rev,tone,ctcss,dcs,nn,dddd,cc,offset,mode,lockout
+IDX = {"freq": 1, "step": 2, "shift": 3, "reverse": 4, "tone": 5, "ctcss": 6, "dcs": 7, "mode": 12}
 TRIALS = [  # (name, field, alternative value)
     ("shift +", "shift", "1"), ("shift -", "shift", "2"), ("reverse on", "reverse", "1"),
     ("tone on", "tone", "1"), ("ctcss on", "ctcss", "1"), ("dcs on", "dcs", "1"),
@@ -32,8 +33,8 @@ def parse_buf(line):
     if not line.startswith("BUF "):
         raise ValueError(f"not a BUF reply: {line!r}")
     f = line[4:].split(",")
-    if len(f) < 15:
-        raise ValueError(f"short BUF reply: {line!r}")
+    if len(f) != 13:
+        raise ValueError(f"unexpected BUF reply (not the 13-field VFO form): {line!r}")
     return f
 
 
@@ -100,8 +101,6 @@ def run(a):
         raise SystemExit("no ID reply from the COM port: check cable, port, baud (see tools/com_probe.py)")
     band = a.band
     f0 = parse_buf(rig.ask(f"BUF {band}"))
-    if f0[IDX["channel"]] != "000":
-        raise SystemExit(f"band {band} is not in VFO mode (channel {f0[IDX['channel']]}): switch it to VFO first")
     results = []
     for name, field, value in TRIALS:
         if f0[IDX[field]] == value:
@@ -141,14 +140,14 @@ def run(a):
 
 
 def selftest():
-    line = "BUF 0,000,00145500000,3,0,0,0,0,0,08,0010,08,000600000,0,0"
+    line = "BUF 0,00145500000,3,0,0,1,0,0,09,0010,09,000600000,0"
     f = parse_buf(line)
-    assert f[IDX["freq"]] == "00145500000" and make_buf(f) == line
-    g = variant(f, "tone", "1")
-    assert make_buf(g).split(",")[IDX["tone"]] == "1" and f[IDX["tone"]] == "0"
+    assert f[IDX["freq"]] == "00145500000" and make_buf(f) == line and f[IDX["tone"]] == "1"
+    g = variant(f, "tone", "0")
+    assert make_buf(g).split(",")[IDX["tone"]] == "0" and f[IDX["tone"]] == "1"
     assert diff({"4": "0", "P": "0"}, {"4": "8", "P": "0"}) == {"4": ("0", "8")}
     try:
-        parse_buf("BUF 0,000")
+        parse_buf("BUF 0,000,0")
     except ValueError:
         pass
     else:
