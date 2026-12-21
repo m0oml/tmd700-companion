@@ -415,3 +415,11 @@ Keys: **`87` = [F]**, **`86` = [MHz]**, **`8C` = [OK]** while a setting is open 
 - **Safety:** pressing OK on a value screen (a `c` frame showing) opens editing; the walker only presses OK on list levels, then leaves with `82`. TNC mode was unchanged (`TNC 0`) and band A was identical afterwards.
 - **Values read from the radio (menu number: value):** 1-1-1 HELLO !!, 1-1-2 LEVEL 8, 1-1-3 NEGATIVE, 1-1-4 OFF, 1-1-5 MODE1, 1-2-1 LEVEL 5, 1-2-2 ON, 1-2-3 MODE1, 1-4-1 ON, 1-4-2 OFF, 1-5-2 FAST, 1-5-3 500 ms, 1-6-1 A, 1-6-2 DATA (RX) BAND, 1-6-5 UTC, 1-7-1 0.60 MHz, 1-7-2 ON, 1-7-3 CALL, 1-7-4 OFF, 1-8-1 A/B, 1-8-2 MR, 1-8-3 VFO, 1-8-4 1750, 1-8-5 OFF, 1-8-6 OFF, 1-9-1 TIME, 1-9-2 MODE 2: 61ch, 1-9-3 OFF, 1-9-4 10 min, **1-9-5 9600 bps (COM speed, as the manual says)**, **1-9-6 1200 bps (DATA speed)**, 1-9-7 NO; group 2: 2-2 WHITE, 2-4 WHITE, 2-6 WHITE, 2-9 OFF; group 3 (APRS): **3-1 NOCALL**, 3-2 NOT USED, 3-3 OFF, 3-5 OFF, 3-6 Off Duty, 3-7 OFF, 3-8 3000, 3-A OFF, 3-C MANUAL, 3-D 3 min, **3-E APK101**, 3-F ALL, 3-G km, 3-H degrees C, 3-I A, **3-J 1200 bps (PACKET SPEED)**, 3-K OFF, 3-M OFF. Blank values are items shown without text (numbers or callsign fields not captured in one `c` frame) and sub-group 1-3 was missed. Full data: `captures/menu-dump.json` (local).
 - Not yet done: editing a value (OK on a value, knob, OK) and checking it with COM; the TNC on/off and DIGI keys.
+
+### Editing a menu value over the panel link works (2026-12-21)
+Tested on menu 1-1-2 (display contrast, level 8), restored afterwards. Navigation by address: `82`, knob until `b0 1 .. . 000` (group 1), `8C` into the sub-group list (`b0 1 N 1 1 00`), knob to 1-1, `8C` into the items (`b0111200` + `c000 ...HELLO !!`), knob to `b0112200`. Then:
+- `8C` (OK) on the value: **edit mode**: address becomes `b0112300` (level 3), frames `c000 ...LEVEL  8` and `<7` (a cursor/edit marker).
+- knob `+1`/`-1`: changes the value (`LEVEL  9`, frame `<8`); the edit is not yet stored.
+- `8C` again: **commit**: `b0112200` + `c000 ...LEVEL  9`; re-reading the item later shows 9 (stored).
+- `82` leaves the menu (field `2` back to 0).
+Text items (callsign, comments) probably edit one character at a time with the knob and OK moving the cursor (`<7`/`<8` looks like the cursor position); not yet tried. To change a setting safely read the value back after committing.
