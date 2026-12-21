@@ -497,3 +497,23 @@ Panel field `4` shows a pending modifier: bit 1 after `87` (F), **bit 2 after `9
 - **COM `TNC 1` and band control:** the COM `TNC` command changes the TNC mode only while band A is the control band; a scan that drifted control to band B left `Z` at 0 while COM said `TNC 1`.
 - **Hazards found while scanning (all recovered):** `8E` (control B), `93`-`96` (scans), `86` (MHz mode), `87` then `8B` (visual scan) leave persistent state that makes later results unreliable and, with the TNC on, `97`,`84` repeated puts the radio in packet mode where COM goes quiet. Any scripted exploration should restore (control A, scans off, VFO, band A and B data, `DL 1`) between presses.
 - Keys `98`-`9C`, `9F`, `A2`, `B0`, `B5`-`B8` produced nothing in any row, even with the TNC on. `99` gave `G2` (band B reverse flag: it is a key on band B's side). Remaining codes with effects: `A1`/`A3`/`A4` (field `2` = `C`/`B`/`I` plus an `f` frame) look like APRS-mode screens: possibly the PF-key style shortcuts of the head.
+
+### Menu text entry works (2026-12-21) — supersedes the earlier "text entry is not working"
+Tested on 1-1-1 (power-on message). The earlier silence was a mix of a short wait and filtering; the edit screen answers within about 2 s.
+- **OK on the text item** (`8C`) opens the editor: `b0111413`, then `c010<8 spaces>\x06HELLO !!\x0f`: the value text sits between a start marker `\x06` and an end marker `\x0f`; the character at the cursor is the first one after `\x06`. (The `010` prefix instead of `000` marks edit mode.)
+- **Knob** changes the character at the cursor, and moves in this order: space and punctuation, `0`-`9`, then `a`-`z` (up), with no uppercase in the sequence; accented sets exist behind `83`. The first step from an existing uppercase letter jumps to `a`.
+- **Key codes inside the editor (manual names in brackets):**
+  | key | effect |
+  |---|---|
+  | `83` | switches character set (`6` became `à`) |
+  | `84` | **case** a/A (`h` became `H`) |
+  | `85` | no visible effect (probably BACK, cursor left; at the first position nothing to do) |
+  | `88` | **DEL**: removes the character at the cursor, text shifts left (`\x14` fills the end) |
+  | `8A` | **right arrow**: cursor moves to the next position (reply `c511`) |
+  | `8B` | **INS**: inserts the current character, text shifts right |
+  | `8D` | **CLR**: clears the whole field to `\x14` characters |
+  | `8C` | **OK**: stores the text (`b0111200` + `c000 ...HELLO !!`) |
+  | `81`, `8E` | **ESC**: abandons the edit and closes the menu (the radio then returns to the normal screen); `82` also leaves without saving |
+  `89` and `97`/`9D`/`9E` had no visible effect there; `A1`/`A3` still act as in the main screen.
+- **Recipe:** `82`, knob to group, `8C` into it, ..., `8C` on the item, then per character: knob to the wanted letter (a frame `8F 0B` moves 11 steps), `84` for a capital, `8A` to move on; `8C` to store. A mistake is cancelled with `81`.
+- Incident: the first full test stored `6ELLO !!` because I stepped the knob 40 times with no way to reach capitals; the message was restored to `HELLO !!` with the recipe above. Menu 1-1-1 is the power-on text and nothing else depends on it.
