@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TM-D700 head replacement</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#12151b;--panel:#1b2029;--line:#2a313d;--tx:#d7deea;--dim:#8892a2;--ok:#6fe3a0;--warn:#f0c060;--bad:#ff8a8a;--acc:#6ab0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;font-weight:600}#link{margin-left:auto;padding:3px 10px;border-radius:10px;background:#1f3b2b;color:var(--ok);font-size:12px}
+#link.bad{background:#3a1212;color:var(--bad)}
+main{display:grid;grid-template-columns:minmax(360px,1fr) minmax(360px,1fr);gap:14px;padding:14px;max-width:1200px;margin:auto}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;font-weight:600}
+.band{display:flex;flex-direction:column;gap:6px}.band .f{font:600 44px/1 ui-monospace,monospace;letter-spacing:.02em}
+.band .f small{font-size:14px;color:var(--dim)}.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:24px}
+.chip{padding:2px 8px;border-radius:9px;background:#252b35;color:#c3cde0;font-size:12px}.chip.y{background:#4a3d12;color:var(--warn)}.chip.g{background:#1f3b2b;color:var(--ok)}.chip.r{background:#4a1c1c;color:var(--bad)}.chip.a{background:#17304d;color:var(--acc)}
+.meter{height:8px;background:#252b35;border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ok);width:0}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.keys.five{grid-template-columns:repeat(5,1fr)}
+button{padding:8px 4px;border-radius:7px;border:0;background:#252b35;color:#c3cde0;cursor:pointer;font:inherit}button:hover{background:#2f3745}button:active{background:#3a4456}
+button.hot{background:#17304d;color:var(--acc)}button.warn{background:#4a3d12;color:var(--warn)}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}.row label{color:var(--dim);font-size:12px;min-width:70px}
+.mono{font-family:ui-monospace,monospace}.screen{background:#0b0e12;border:1px solid var(--line);border-radius:6px;padding:10px;min-height:60px;white-space:pre-wrap}
+.screen .big{font-size:20px}.hidden{display:none}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;font-size:12px}
+.bars{display:flex;align-items:flex-end;gap:1px;height:70px}.bars i{flex:1;background:var(--acc);min-height:2px}.bars i.c{background:var(--warn)}
+input[type=number]{width:70px;background:#0b0e12;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px}
+.note{color:var(--dim);font-size:12px;margin-top:6px}
+</style></head><body>
+<header><h1>TM-D700 · head replacement</h1><span class="note" id="msg"></span><span id="link">connecting…</span></header>
+<main>
+<section class="card"><h2>Band A</h2><div class="band" id="bandA"></div></section>
+<section class="card"><h2>Band B</h2><div class="band" id="bandB"></div></section>
+
+<section class="card"><h2>Keys</h2>
+<div class="keys">
+ <button data-k="vfo">VFO</button><button data-k="mr">MR</button><button data-k="call">CALL</button><button data-k="mhz">MHz</button><button data-k="f" class="hot">F</button><button data-k="f_long" class="hot">F 1 s</button>
+ <button data-k="tone">TONE</button><button data-k="rev">REV</button><button data-k="low">LOW</button><button data-k="mute">MUTE</button><button data-k="ctrl_a">CTRL A</button><button data-k="ctrl_b">CTRL B</button>
+ <button data-k="tx_a">TX A</button><button data-k="tx_b">TX B</button><button data-k="pm">PM</button><button data-k="menu" class="hot">MNU</button><button data-k="ok" class="hot">OK</button><button data-k="0x81" class="warn">ESC</button>
+</div>
+<h2 style="margin-top:12px">After F</h2>
+<div class="keys five"><button data-seq="f,0x88">T.SEL</button><button data-seq="f,0x89">SHIFT</button><button data-seq="f,0x8a">STEP</button><button data-seq="f,0x8b">VISUAL</button><button data-seq="f,0x8c">DIM</button></div>
+<h2 style="margin-top:12px">After F (1 s)</h2>
+<div class="keys five"><button data-seq="f_long,0x84">TNC</button><button data-seq="f_long,0x88">LIST</button><button data-seq="f_long,0x89">TERM</button><button data-seq="f_long,0x8b">MSG</button><button data-seq="f_long,0x8c">POS</button></div>
+<h2 style="margin-top:12px">After PM</h2>
+<div class="keys five"><button data-seq="pm,0x88">PM1</button><button data-seq="pm,0x89">PM2</button><button data-seq="pm,0x8a">PM3</button><button data-seq="pm,0x8b">PM4</button><button data-seq="pm,0x8c">PM5</button></div>
+<h2 style="margin-top:12px">Tuning knob</h2>
+<div class="row"><button data-t="-10">−10</button><button data-t="-1">−1</button><button data-t="1">+1</button><button data-t="10">+10</button>
+<input type="number" id="knobn" value="5" min="-127" max="127"><button id="knobgo">turn</button></div>
+<div class="row"><label>Scan</label><button data-k="scan_start">Band scan</button><button data-k="scan_stop">Stop</button></div>
+<div class="row"><label>Go to MHz</label><input type="number" id="gof" step="0.0125" placeholder="145.500" style="width:110px"><button id="gobtn">go</button><span class="note" id="gomsg"></span></div>
+<p class="note">The knob acts on the control band (steps in VFO, channels in memory, menu items in the menu). The mic PTT is on the radio body, not on this link.</p>
+</section>
+
+<section class="card"><h2 id="scrTitle">Screen</h2>
+<div id="scr" class="screen">–</div>
+<div id="scrCtl" class="row"></div>
+<div id="scrExtra"></div>
+</section>
+
+<section class="card" style="grid-column:1/-1"><h2>Raw panel fields <button id="rawtog" style="padding:2px 8px;margin-left:6px">show</button></h2>
+<div id="raw" class="hidden"></div></section>
+</main>
+<script>
+(function(){
+var S={}, H={method:'POST',headers:{'X-D700':'1'}};
+function $(i){return document.getElementById(i)}
+function post(u){return fetch(u,H).then(function(r){return r.text()}).then(function(t){$('msg').textContent=u+': '+t;return t})}
+function key(k){return post('/key/'+k)}
+function seq(list,i){i=i||0;if(i>=list.length)return;key(list[i]).then(function(){setTimeout(function(){seq(list,i+1)},350)})}
+document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+ if(b.dataset.k)key(b.dataset.k);
+ else if(b.dataset.seq)seq(b.dataset.seq.split(','));
+ else if(b.dataset.t)post('/tune/'+b.dataset.t);
+ else if(b.id==='knobgo')post('/tune/'+Math.max(-127,Math.min(127,parseInt($('knobn').value||'0',10))));
+ else if(b.id==='gobtn'){var v=parseFloat($('gof').value);if(v>0)goto(Math.round(v*1e6))}
+ else if(b.id==='rawtog'){var r=$('raw');r.classList.toggle('hidden');b.textContent=r.classList.contains('hidden')?'show':'hide'}
+ else if(b.dataset.m){post('/tune/'+b.dataset.m)}
+ else if(b.dataset.mk){key(b.dataset.mk)}
+});
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function cur(){return fetch('/state').then(function(r){return r.json()})}
+async function goto(targetHz){
+ var m=$('gomsg');var s=await cur();var band=s.control_band==='B'?'freq_b_hz':'freq_a_hz';var start=s[band];
+ if(start==null){m.textContent='no frequency yet';return}
+ m.textContent='learning step…';await post('/tune/1');await sleep(900);var s2=await cur();var step=s2[band]-start;
+ if(step<=0){m.textContent='step not learnt (wrap or not VFO)';return}
+ var left=Math.round((targetHz-s2[band])/step);
+ m.textContent='step '+step/1000+' kHz, '+left+' steps';
+ while(left!==0){var n=Math.max(-127,Math.min(127,left));await post('/tune/'+n);left-=n;await sleep(700)}
+ await sleep(800);var s3=await cur();m.textContent='now '+mhz(s3[band])+' MHz'+(Math.abs(s3[band]-targetHz)>step/2?' (not exact: target not on a step)':'')}
+function mhz(hz){return hz==null?'—':(hz/1e6).toFixed(4).replace(/0$/,'')}
+var TONE=['','TONE','CTCSS','DCS'],SHIFT=['','+','−'];
+function chip(t,c){return '<span class="chip '+(c||'')+'">'+t+'</span>'}
+function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function bandHtml(b,s){
+ var A=b==='A',f=s.fields||{};
+ var hz=A?s.freq_a_hz:s.freq_b_hz, text=(A?s.text_a:s.text_b)||'VFO';
+ var tx=A?s.transmitting_a:s.transmitting_b, open=A?s.squelch_open_a:s.squelch_open_b;
+ var tone=parseInt(f[A?'@':'A']||'0',16), shift=parseInt(f[A?'D':'E']||'0',16), rev=(f[A?'F':'G']||'0')!=='0', pw=parseInt(f[A?'B':'C']||'0',16);
+ var h='<div class="f">'+mhz(hz)+'<small> MHz</small></div><div class="chips">';
+ h+=chip(esc(text),'a')+(s.control_band===b?chip('CTRL','y'):'')+(s.tx_band===b?chip('TX BAND','y'):'');
+ h+=chip(tx?'TRANSMIT':(open?'SQL OPEN':'SQL CLOSED'),tx?'r':(open?'g':''));
+ if(tone)h+=chip(TONE[tone]||('T'+tone));if(shift)h+=chip('shift '+(SHIFT[shift]||shift));if(rev)h+=chip('REV','y');
+ h+=chip(['HIGH','MED','LOW'][pw]||'?')+'</div>';
+ var m=parseInt(f[A?'L':'M']||'0',16)||0;
+ h+='<div class="meter" title="meter (hex '+m.toString(16)+')"><i style="width:'+Math.min(100,m*100/112)+'%"></i></div>';
+ return h}
+// menu labels from the manuals (blank where not confirmed)
+var L={'1-1':'DISPLAY','1-1-1':'POWER-ON MSG','1-1-2':'CONTRAST','1-2':'AUDIO','1-2-1':'BEEP VOLUME','1-2-3':'SPEAKER','1-2-4':'VOICE','1-2-5':'VOICE VOLUME',
+'1-4':'MEMORY','1-4-1':'AUTO PM STORE','1-4-3':'LOCKOUT','1-4-4':'MEMORY NAME','1-6':'TNC','1-7':'REPEATER','1-7-1':'OFFSET','1-7-2':'AUTO OFFSET','1-7-3':'1750 KEY','1-7-4':'TX HOLD',
+'1-8':'MIC','1-8-1':'PF1','1-8-2':'PF2','1-8-3':'PF3','1-8-4':'PF4','1-9-1':'SCAN RESUME','1-9-2':'VISUAL SCAN','1-9-5':'COM SPEED','1-9-6':'DATA SPEED','1-9-7':'RESET',
+'2-1':'MY CALL','2-2':'MY CALL COLOR','2-3':'MESSAGE','2-4':'MESSAGE COLOR','2-6':'RSV COLOR',
+'3-1':'MY CALLSIGN','3-4':'MY POSITION','3-6':'POSITION COMMENT','3-8':'STATION ICON','3-9':'STATUS TEXT','3-B':'PACKET PATH','3-C':'BEACON TX','3-D':'BEACON INTERVAL','3-E':'UNPROTOCOL','3-J':'PACKET SPEED','3-K':'DIGIPEATER','3-L':'UIDIGI','3-M':'AUTO MSG REPLY','3-N':'REPLY MSG','3-O':'BLN GROUP','3-P':'MSG GROUP'};
+function menuName(a){if(!a)return '';var g=a[1],i=a[2],s=a[3],lv=a[4];
+ var n=g==='1'?(lv==='0'?'1':(i+(lv==='1'?'':'-'+s))):(lv==='0'?g:g+'-'+s);
+ var key=g==='1'?(lv==='0'?'1':('1-'+i+(lv==='1'?'':'-'+s))):(lv==='0'?g:g+'-'+s);
+ return key+(L[key]?' · '+L[key]:'')}
+function render(s){S=s;var f=s.fields||{};
+ $('link').textContent='live';$('link').className='';
+ $('bandA').innerHTML=bandHtml('A',s);$('bandB').innerHTML=bandHtml('B',s);
+ var mode=f['2']||'0',t=$('scrTitle'),scr=$('scr'),ctl=$('scrCtl'),ex=$('scrExtra');ctl.innerHTML='';ex.innerHTML='';
+ var L1=s.lines||{};
+ if(mode==='2'&&s.menu){t.textContent='Menu';var a=f['b']||'',c=f['c']||'',edit=c.slice(0,3)==='010';
+  var val=c.slice(3).replace(/\u0006/g,'[').replace(/\u000f/g,']').replace(/\u0014/g,'·');
+  scr.innerHTML='<div class="mono">'+esc(menuName(a))+'</div><div class="big mono">'+esc(val.trim()||'(list)')+'</div>'+(edit?'<div class="note">editing text: knob picks the character</div>':'');
+  ctl.innerHTML='<button data-m="-1">◀ prev</button><button data-m="1">next ▶</button><button data-mk="ok" class="hot">OK</button><button data-mk="0x81" class="warn">ESC</button><button data-mk="menu">MNU</button>'
+   +(edit?'<button data-m="-10">−10</button><button data-m="10">+10</button><button data-mk="0x84">Aa</button><button data-mk="0x83">set</button><button data-mk="0x8a">cursor ▶</button><button data-mk="0x88">DEL</button><button data-mk="0x8b">INS</button><button data-mk="0x8d">CLR</button>':'');
+ } else if(mode==='3'){t.textContent='APRS list';
+  var rows=Object.keys(L1.o).sort().map(function(k){return '<div class="mono">'+esc(L1.o[k])+'</div>'}).join('');scr.innerHTML=rows;
+  ctl.innerHTML='<button data-mk="0x88">row ▼</button><button data-mk="0x83">page ▼</button><button data-mk="ok" class="hot">detail</button><button data-m="1">knob +1</button>';
+ } else if(mode==='N'){t.textContent='Station detail';var d=L1['`']||{};scr.innerHTML=Object.keys(d).sort().map(function(k){return '<div class="mono">'+esc(k)+' '+esc(d[k])+'</div>'}).join('');
+ } else if(mode==='P'||mode==='O'){t.textContent='Messages';var r=L1.r||{};scr.innerHTML=Object.keys(r).sort().map(function(k){return '<div class="mono">'+esc(r[k]||'(empty)')+'</div>'}).join('')||'(none)';
+  ctl.innerHTML='<button data-mk="ok" class="hot">OK</button>';
+ } else if(mode==='W'||mode==='G'){t.textContent='Terminal';var y=L1.y||{};scr.innerHTML=Object.keys(y).sort().map(function(k){return '<div class="mono">'+esc(y[k])+'</div>'}).join('');
+ } else if(mode==='L'||mode==='H'){t.textContent='Position';scr.innerHTML='<div class="mono">'+esc(f['p']||'')+'</div>';
+ } else if(mode==='4'){t.textContent='Visual scan';scr.innerHTML='<div class="mono">'+esc((f['N']||'').trim())+'</div>';ctl.innerHTML='<button data-seq="f,0x8b">stop</button>';
+ } else if(f['P']&&f['P'][0]!=='0'&&f['P'][0]!==' '){t.textContent='Memory / tone select';scr.innerHTML='<div class="big mono">'+esc(f['N']||'')+'  '+esc(f['P'])+'</div><div class="note">marker &lt; = stored, : = empty. Turn the knob, F+MR (84 after F) stores, OK confirms, VFO cancels.</div>';
+  ctl.innerHTML='<button data-m="-1">◀</button><button data-m="1">▶</button><button data-mk="ok" class="hot">OK</button><button data-mk="vfo">cancel</button>';
+ } else {t.textContent='Operating';scr.innerHTML='<div class="mono">'+esc((f['N']||'').slice(1).trim())+'   '+esc((f['O']||'').slice(1).trim())+'</div><div class="note">Normal operating screen. Open the menu with MNU, a station list with F 1 s then LIST (needs the TNC on).</div>';}
+ if(mode==='4'){var m=0;s.visual.forEach(function(v){m=Math.max(m,v[1])});
+  ex.innerHTML='<div class="bars">'+s.visual.map(function(v){return '<i class="'+(v[0]===30?'c':'')+'" style="height:'+(8+v[1]*10)+'%"></i>'}).join('')+'</div><div class="note">visual scan: 61 positions, centre in yellow</div>'}
+ var rows=Object.keys(f).sort().map(function(k){return '<tr><td>'+esc(k)+'</td><td class="mono">'+esc(f[k].replace(/[\u0000-\u001f]/g,function(c){return '\\x'+('0'+c.charCodeAt(0).toString(16)).slice(-2)}))+'</td></tr>'}).join('');
+ $('raw').innerHTML='<table><tr><th>code</th><th>payload</th></tr>'+rows+'</table>';
+}
+function poll(){fetch('/state').then(function(r){return r.json()}).then(render).catch(function(){$('link').textContent='LINK LOST';$('link').className='bad'})}
+poll();setInterval(poll,500);
+})();
+</script></body></html>

@@ -13,6 +13,8 @@ use d700_core::Band;
 /// The mock-up page with the live script appended. The mock-up itself is unchanged on disk.
 pub const PAGE: &str = include_str!("../../../ui/design/app-demo.html");
 const LIVE_JS: &str = include_str!("live.js");
+/// The head-replacement page (all keys, menu browser and editor, APRS screens).
+pub const HEAD_PAGE: &str = include_str!("head.html");
 
 pub struct Response {
     pub status: u16,
@@ -26,7 +28,7 @@ fn json_str(s: &str) -> String {
         match c {
             '"' => o.push_str("\\\""),
             '\\' => o.push_str("\\\\"),
-            c if (c as u32) < 0x20 => o.push(' '),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
             c => o.push(c),
         }
     }
@@ -42,7 +44,39 @@ fn opt_str(v: &Option<String>) -> String {
     v.as_deref().map_or("null".into(), json_str)
 }
 
+fn fields_json(s: &PanelState) -> String {
+    let f: Vec<String> = s
+        .fields
+        .iter()
+        .map(|(k, v)| format!("{}:{}", json_str(&k.to_string()), json_str(v)))
+        .collect();
+    let l: Vec<String> = s
+        .lines
+        .iter()
+        .map(|(k, rows)| {
+            let r: Vec<String> = rows
+                .iter()
+                .map(|(rk, v)| format!("{}:{}", json_str(&rk.to_string()), json_str(v)))
+                .collect();
+            format!("{}:{{{}}}", json_str(&k.to_string()), r.join(","))
+        })
+        .collect();
+    let v: Vec<String> = s.visual.iter().map(|(p, l)| format!("[{p},{l}]")).collect();
+    format!(
+        "\"fields\":{{{}}},\"lines\":{{{}}},\"visual\":[{}]",
+        f.join(","),
+        l.join(","),
+        v.join(",")
+    )
+}
+
 pub fn state_json(s: &PanelState) -> String {
+    let extra = fields_json(s);
+    let base = state_json_base(s);
+    format!("{},{}}}", &base[..base.len() - 1], extra)
+}
+
+fn state_json_base(s: &PanelState) -> String {
     format!(
         "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"reverse_a\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"transmitting_a\":{},\"transmitting_b\":{},\"menu\":{},\"menu_value\":{},\"memory_marker\":{},\"memory_channel\":{},\"beeps\":{},\"pings\":{}}}",
         opt_str(&s.power_on_message),
@@ -105,6 +139,11 @@ pub fn route(
                 body: page,
             }
         }
+        ("GET", "/head") => Response {
+            status: 200,
+            content_type: "text/html; charset=utf-8",
+            body: HEAD_PAGE.to_string(),
+        },
         ("GET", "/state") => Response {
             status: 200,
             content_type: "application/json",

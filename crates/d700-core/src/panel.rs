@@ -304,6 +304,12 @@ pub struct PanelState {
     /// 97, 81), `5` (2/0, key 8B), `2` (0/2, key 82), `=` (3-bit mode, keys 8C-8E, 9D, 9E) and
     /// `A` (0/1/2, key 88; also 83/84), all unnamed so far.
     pub fields: BTreeMap<char, String>,
+    /// Multi-line screens, keyed by frame code then row: `o` (APRS list rows 1-5; text is
+    /// `<n>:<call> hh:mm <status>`), `r` (message lines 1-5), `y` (terminal lines 1-5) and the backtick
+    /// frames (station detail fields, keyed by their first character).
+    pub lines: BTreeMap<char, BTreeMap<char, String>>,
+    /// Visual scan bars: position (0..=60) to level digit.
+    pub visual: BTreeMap<u8, u8>,
     pub beeps: u32,
     pub pings: u32,
 }
@@ -315,10 +321,40 @@ impl PanelState {
         if let Some(&c) = raw.first() {
             if c != 0xFF && c != b';' {
                 let payload: String = raw[1..].iter().map(|&b| b as char).collect();
-                self.fields.insert(c as char, payload);
+                self.fields.insert(c as char, payload.clone());
+                self.fold_screen_line(c as char, &payload);
             }
         }
         self.apply(&parse_frame(raw))
+    }
+
+    /// Keep the rows of the multi-line screens and the visual-scan bars.
+    fn fold_screen_line(&mut self, code: char, payload: &str) {
+        let mut ch = payload.chars();
+        match code {
+            // `o1<row><text>` and `r1<row><text>`: the page digit, the row digit, then the text
+            'o' | 'r' => {
+                if let (Some(_), Some(row)) = (ch.next(), ch.next()) {
+                    self.lines.entry(code).or_default().insert(row, ch.as_str().replace('\0', " "));
+                }
+            }
+            // `y<row><text>` and `` `<field><text> ``
+            'y' | '`' => {
+                if let Some(row) = ch.next() {
+                    self.lines.entry(code).or_default().insert(row, ch.as_str().replace('\0', " "));
+                }
+            }
+            // `9<pos hex 2><level>`
+            '9' if payload.len() == 3 => {
+                if let (Ok(pos), Ok(level)) = (
+                    u8::from_str_radix(&payload[..2], 16),
+                    u8::from_str_radix(&payload[2..], 16),
+                ) {
+                    self.visual.insert(pos, level);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Tone mode of a band (fields `@` for A and `A` for B, checked over COM).
@@ -670,5 +706,22 @@ mod tests {
         st.apply_bytes(b"J2");
         assert!(st.transmitting(Band::A));
         assert!(!st.transmitting(Band::B));
+    }
+
+    #[test]
+    fn screen_lines_and_visual_bars() {
+        let mut st = PanelState::default();
+        st.apply_bytes(b"o11 1:M1ENA-9\0\0 22:33 MOVING  ");
+        st.apply_bytes(b"o1510:M3GDW-14  22:28 MOVING  ");
+        assert_eq!(st.lines[&'o'][&'1'], " 1:M1ENA-9   22:33 MOVING  ");
+        assert!(st.lines[&'o'][&'5'].starts_with("10:M3GDW"));
+        st.apply_bytes(b"`1MB7UW");
+        assert_eq!(st.lines[&'`'][&'1'], "MB7UW");
+        st.apply_bytes(b"y2cmd:");
+        assert_eq!(st.lines[&'y'][&'2'], "cmd:");
+        st.apply_bytes(b"91E0");
+        st.apply_bytes(b"93C3");
+        assert_eq!(st.visual[&0x1E], 0);
+        assert_eq!(st.visual[&0x3C], 3);
     }
 }
