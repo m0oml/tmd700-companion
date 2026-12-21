@@ -346,3 +346,28 @@ Keys `81`-`9F` except `8D 8E 9D 9E 8F`, five presses each, fresh wake, band A wr
 - Keys with no `BUF` effect for band A (they may still change panel-only state): `81 82 83 86 87 8A 8B 8C 90-94 97-9C 9F`.
 - No key steps the frequency up and no key gives a fine step: `8F` (600 kHz down) is the only stepper.
 - Caution: after the scan band A was found at 433.500 on the next wake, although the scan's own final restore had put 145.500 back and the `BUF` read confirmed it. It was restored again and stayed stable for 16 s. Why the earlier restore did not stick across standby is unknown; check `BUF 0` after a standby cycle before trusting a restore.
+
+### One-hour exploration, part 1 (2026-12-21): modes, keys, power-off
+Ground truth throughout: COM `BUF`, `VMC` (mode: 0 VFO, 2 memory, 3 call), `PS`. Logs in local `captures/`.
+
+**Big caveat for all earlier panel-link tests.** The radio wakes with band A in **memory mode** on a stored channel (433.500, reverse on, tone index 14, offset 1.6 MHz; panel `P` = `0 20`). Earlier sweeps and the first key scan ran in that mode, so their "no effect" results are weak: a knob step in memory mode changes nothing if there is no other memory to step to. Force VFO first (key `83`) before testing anything.
+
+**Keys now confirmed against `VMC`/`BUF`:**
+
+| Key | Effect |
+|---|---|
+| `83` | **VFO** (`VMC` 0), band A goes back to its VFO frequency |
+| `84` | **MR** (`VMC` 2), memory channel (433.500 here) |
+| `85` | **CALL**: toggles call channel (`VMC` 3, 144.000 on the VHF band, 430.000 on UHF) and back to the previous mode |
+| `88` | **TONE**: cycles tone, CTCSS, DCS, off |
+| `89` | **REV**: toggles reverse |
+| `8A` | LOW (power); no `BUF` effect |
+| `8D`/`8E` | control band A/B; `9D`/`9E` TX band A/B |
+| `96` | starts/stops a **scan** of band A (`H` shows `800` while running; the frequency wanders by itself; pressing again restores the original frequency) |
+| `8F` | steps the VFO down by **48 tuning steps** per press (240 kHz at 5 kHz step, 300 at 6.25, 600 at 12.5, 1.2 MHz at 25 kHz), wraps at the band edge. The offset does not matter. Only goes down. No effect in memory mode |
+
+In VFO mode no other key in `81`-`9F` changed band A's `BUF` or mode (`81 82 86 87 8B 8C 90-92 97-9C 9F`; some may change panel-only state).
+
+**Power-off frame found: `C4 13 CR`.** Swept `C4 00..FF` with a fresh wake: after `C4 13` the heartbeat pings stop immediately, COM `PS` reads `PS 0`, `ID` goes silent, and no beep is sent; the radio is in standby. Neighbours `C4 12` and `C4 14` do nothing (the `;2` seen there came from my own COM `PS` reads). Wake again with `FF 0D` then `80 31 0D`. Constant `panel::POWER_OFF`, `PanelLink::power_off()`.
+
+**Invalidated:** the round-4 sweep (`C4`-`CF` x 256) and its VFO rerun both put the radio to sleep at `C4 13`, so nearly all of those frames went to a sleeping radio. Redone below with a check that the radio stays awake.

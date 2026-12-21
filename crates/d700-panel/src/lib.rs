@@ -77,6 +77,15 @@ impl<T: Transport> PanelLink<T> {
         self.answering = false;
     }
 
+    /// Switch the radio off with `C4 13` and stop answering pings. The next [`wake`](Self::wake)
+    /// switches it on again.
+    pub fn power_off(&mut self) -> Result<(), PanelError> {
+        self.t.write_all(&panel::POWER_OFF)?;
+        self.answering = false;
+        self.pump(Duration::from_millis(500))?;
+        Ok(())
+    }
+
     /// Read for `d`, decode frames, answer pings. Returns the frames seen (CR removed).
     pub fn pump(&mut self, d: Duration) -> Result<Vec<Frame>, PanelError> {
         let end = self.t.now() + d;
@@ -259,6 +268,23 @@ mod tests {
         assert!(t.pings_sent >= 15, "sent {}", t.pings_sent);
         assert_eq!(t.pings_sent, t.pings_answered);
         assert!(t.is_awake());
+    }
+
+    #[test]
+    fn power_off_frame_puts_the_body_to_sleep_and_it_can_be_woken_again() {
+        let mut l = PanelLink::new(SimBody::new());
+        l.wake().unwrap();
+        l.power_off().unwrap();
+        assert!(!l.transport().is_awake());
+        assert!(l
+            .transport()
+            .written
+            .iter()
+            .any(|f| f.as_slice() == [0xC4, 0x13, 0x0D]));
+        let mut again = l;
+        again.answering = true;
+        again.wake().unwrap();
+        assert!(again.transport().is_awake());
     }
 
     #[test]
