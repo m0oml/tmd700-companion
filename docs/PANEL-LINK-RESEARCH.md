@@ -572,3 +572,6 @@ After the walk the panel stream once turned to garbage (the body kept answering 
 
 ### Live APRS and Visual scan tabs (2026-12-21)
 `/` now drives the radio's own screens: APRS tab (TNC key cycle, LIST/MSG/POS/TERM, row and page keys, exit with F) mirrors the screen lines; Visual scan tab starts and stops the scan (F, `8B`) and draws the 61 bars with peak hold. Tested on the radio: scan start/stop (61 bars, all level 0 on this quiet band, back to the main screen), TNC on, LIST with real stations, row step, F exit, TNC key twice to off (COM `TNC` then reads off). The Satellite tab has no data on the panel link and now says so instead of showing invented passes. The header TNC chip follows field `Z`/`3`; the static DIGI chip is hidden because digipeater state is not on the link.
+
+### DIM (2026-12-21)
+F then `8C` opens the DIM screen: field `N` text becomes `DIM   3` (then `DIM   4`, ... `DIM OFF`), `H` = `070`, field `4` = 5. The knob steps the level (+1 gave 4, +1 gave OFF, -2 back to 3); `8C` again stores it and returns to the main screen (`H` = 000, field `4` = 0). Tested and left at the starting level (3). The page has a dimmer/brighter control that does this sequence.
