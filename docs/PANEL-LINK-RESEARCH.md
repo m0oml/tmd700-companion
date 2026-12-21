@@ -318,3 +318,10 @@ Same method as band A; band B's `BUF` and power were identical afterwards.
 - `@` is band A's tone mode, not an active-band marker; the decoder's `ActiveBand` became `ToneA`. Typed accessors: `PanelState::{tone_mode, shift, reverse, tx_power}(band)`.
 - `command.rs`: `Command::SetBuf` now encodes the 13-field VFO form (a test checks it reproduces the radio's own `BUF` reply byte for byte). The memory-channel form is not produced.
 - Open lead: the pytmd700 project (Python 2) is said to power the radio on over RS-232 with `PS 1` and keep it alive. The reference notes conflict (K7JAR: `PS` can only turn off). Untested here. If `PS 1` works, the COM port can wake the radio, but the COM port only answered while the panel link was running, so the panel link remains the main route.
+
+### `PS` over COM settles the conflict (2026-12-21)
+Radio put in standby (panel heartbeat stopped, 30 s wait; DC supply stayed on), COM port at 9600 8N1, no panel link running:
+- While it dropped to standby the radio sent `PS 1` then `PS 0` unsolicited on COM. `ID` got no reply; `PS` (read) answered `PS 0`.
+- **`PS 1` powers the radio on over COM** (pytmd700 is right; K7JAR's "can only turn off" is wrong for this unit). It echoed `PS 1`, sent a short `\ri\r` toward the panel jack, and the next `ID` answered `ID TM-D700`.
+- With no panel link at all, polling `ID` and `PS` every ~15 s for about three minutes got an answer every time (`PS 1`). It is not yet known whether the polling is what keeps it alive; how long it stays on with the COM port completely idle was not tested.
+- So the COM port can wake the radio and talk to it on its own; the panel link is needed only for what COM cannot do (the head view and its keys).
