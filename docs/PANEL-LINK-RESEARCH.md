@@ -541,3 +541,7 @@ Read through the page's menu walker (the earlier dump missed sub-group 1-3): `1-
 
 ### DCS code select (2026-12-21)
 `88` (TONE) cycles band A's tone mode off -> tone (1) -> CTCSS (2) -> DCS (3) -> off. With the mode on DCS, F then `88` (T.SEL) shows the DCS code in the `N` text (`0023`) with `H?30`; the knob steps through valid codes (23 -> 25 -> 26 ...; the code list skips numbers), `8C` stores it and returns to the normal screen (`H000`). Tested and restored to tone mode 1 with the code left at 023. The CTCSS picker (earlier) uses `P8nn` for the index; the DCS picker has no index frame, so the app must read the code text.
+
+### The A-codes with the TNC on (2026-12-21, 10 s waits)
+- `A1` -> field `2` = `C`, frames `f`, `2C` and nothing else; the next knob frame leaves the screen (`21`: back to field `2` = 1). `A3` -> field `2` = `B`, same behaviour. `A4` -> field `2` = `I`, nothing else, and **neither the knob nor OK leaves it** (it needed a COM `TNC 0` or a re-wake). `B0` and `B5` do nothing (`B5` replies `P0` only).
+- None of these screens sends content frames, so they are probably display states the real head draws itself (messages/beacon indicators) rather than data screens; nothing was transmitted (no `J` = 2) while testing them, with `3-1` still `NOCALL` and beacon TX `MANUAL`. Their names are still unknown.
