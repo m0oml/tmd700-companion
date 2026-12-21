@@ -201,6 +201,17 @@ pub enum Key {
     ScanStart,
     ScanStop,
     /// Any other key code found by the sweep, name unknown.
+    /// `0x87`: the [F] key (found 2026-12-21: with the Transceiver Lock on it and `0x86` are the only keys
+    /// the radio still accepts). Tap it, then a multi-function key: with F first, `0x8A` is STEP.
+    Function,
+    /// `0x86`: the [MHz] key. [F] then [MHz] toggles the Transceiver Lock (see the research note); while the
+    /// lock is on every other key is answered with a `g` frame and ignored.
+    Mhz,
+    /// `0x8B`: probably the MUTE key (toggles field `5` bit 2).
+    Mute,
+    /// `0x8C`: [OK] while a setting is being changed (confirmed: it commits the step size); when no
+    /// setting is open it toggles the control band like the CTRL key.
+    Ok,
     Code(u8),
 }
 
@@ -215,6 +226,10 @@ impl Key {
             Key::ControlB => 0x8E,
             Key::TxBandA => 0x9D,
             Key::TxBandB => 0x9E,
+            Key::Function => 0x87,
+            Key::Mhz => 0x86,
+            Key::Mute => 0x8B,
+            Key::Ok => 0x8C,
             Key::Vfo => 0x83,
             Key::Mr => 0x84,
             Key::ScanStart => 0x93,

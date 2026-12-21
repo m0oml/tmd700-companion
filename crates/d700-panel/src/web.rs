@@ -108,6 +108,10 @@ pub fn route(
             }
             let key = match &p[5..] {
                 "call" => Key::Call,
+                "f" => Key::Function,
+                "mhz" => Key::Mhz,
+                "mute" => Key::Mute,
+                "ok" => Key::Ok,
                 "vfo" => Key::Vfo,
                 "mr" => Key::Mr,
                 "tone" => Key::Tone,
@@ -124,6 +128,21 @@ pub fn route(
             match h.press(key) {
                 Ok(()) => text(200, "ok"),
                 Err(e) => text(500, &e.to_string()),
+            }
+        }
+        ("POST", p) if p.starts_with("/step/") => {
+            if x_d700 != "1" {
+                return text(403, "missing X-D700 header");
+            }
+            match p[6..].parse::<i8>() {
+                Ok(n) if (-10..=10).contains(&n) => match h.change_step(n) {
+                    Ok(()) => text(200, "ok"),
+                    Err(e) => text(500, &e.to_string()),
+                },
+                _ => text(
+                    400,
+                    "step list entries must be a whole number from -10 to 10",
+                ),
             }
         }
         ("POST", p) if p.starts_with("/tune/") => {

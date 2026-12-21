@@ -84,6 +84,24 @@ impl<T: Transport> PanelLink<T> {
         Ok(())
     }
 
+    /// Change the control band's tuning step by `delta` entries in the radio's step list (positive =
+    /// larger). Sequence checked on the real radio: VFO, [F], STEP (`0x8A`), the knob frame to move through
+    /// the sizes, then [OK] (`0x8C`) to commit; the radio shows the size as `N0 12.5` while choosing.
+    /// Leaves the band in VFO mode.
+    pub fn change_step(&mut self, delta: i8) -> Result<(), PanelError> {
+        self.press(Key::Vfo)?;
+        self.pump(Duration::from_millis(500))?;
+        self.press(Key::Function)?;
+        self.pump(Duration::from_millis(400))?;
+        self.t.write_all(&[0x8A, panel::CR])?; // STEP, the third multi-function key after [F]
+        self.pump(Duration::from_millis(600))?;
+        self.t.write_all(&panel::knob_frame(delta))?;
+        self.pump(Duration::from_millis(600))?;
+        self.press(Key::Ok)?;
+        self.pump(Duration::from_millis(600))?;
+        Ok(())
+    }
+
     /// Switch the radio off with the `0x13` byte and stop answering pings. The next [`wake`](Self::wake)
     /// switches it on again.
     pub fn power_off(&mut self) -> Result<(), PanelError> {
@@ -172,6 +190,7 @@ enum Cmd {
     Squelch(Band, u8),
     Volume(VolumeChannel, u8),
     Tune(i8),
+    Step(i8),
     Stop,
 }
 
@@ -201,6 +220,12 @@ impl PanelHandle {
     pub fn set_volume(&self, channel: VolumeChannel, level: u8) -> Result<(), PanelError> {
         self.tx
             .send(Cmd::Volume(channel, level))
+            .map_err(|_| PanelError::Stopped)
+    }
+    /// Change the control band's tuning step size by `delta` list entries (see `PanelLink::change_step`).
+    pub fn change_step(&self, delta: i8) -> Result<(), PanelError> {
+        self.tx
+            .send(Cmd::Step(delta))
             .map_err(|_| PanelError::Stopped)
     }
     /// Turn the tuning knob by `steps` tuning steps on the control band (negative = down).
@@ -241,6 +266,7 @@ impl<T: Transport + Send + 'static> PanelLink<T> {
                     Cmd::Squelch(b, l) => self.set_squelch(b, l),
                     Cmd::Volume(ch, l) => self.set_volume(ch, l),
                     Cmd::Tune(n) => self.tune(n),
+                    Cmd::Step(n) => self.change_step(n),
                 };
                 if r.is_err() {
                     return;
@@ -296,6 +322,28 @@ mod tests {
         assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x30, 0x31, 0x0D]));
         assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x46, 0x46, 0x0D]));
         assert!(w.iter().any(|f| f.as_slice() == [0x8F, 0x31, 0x30, 0x0D]));
+    }
+
+    #[test]
+    fn change_step_sends_vfo_f_step_knob_ok() {
+        let mut l = PanelLink::new(SimBody::new());
+        l.wake().unwrap();
+        l.change_step(1).unwrap();
+        let w: Vec<Vec<u8>> = l
+            .transport()
+            .written
+            .iter()
+            .filter(|f| f[0] >= 0x83 && f[0] <= 0x8F)
+            .cloned()
+            .collect();
+        let want: Vec<Vec<u8>> = vec![
+            vec![0x83, 0x0D],
+            vec![0x87, 0x0D],
+            vec![0x8A, 0x0D],
+            vec![0x8F, 0x30, 0x31, 0x0D],
+            vec![0x8C, 0x0D],
+        ];
+        assert!(w.windows(5).any(|win| win == want.as_slice()), "{w:?}");
     }
 
     #[test]
