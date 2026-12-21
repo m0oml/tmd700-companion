@@ -532,3 +532,9 @@ Tested on 1-1-1 (power-on message). The earlier silence was a mix of a short wai
   Case (`84`) persists from the previous character, so a lowercase letter after a capital must be toggled back.
 - **After a cursor move the new cell** shows the previous cell's set; stepping the knob once reveals which set it is. The page's "type text" function works by feedback (read the cell, switch set with `83` until it is the right kind, step to the character, fix the case, move on); about 7 s per character because every key is confirmed by a fresh frame.
 - Verified on 1-1-1: typed `Hello !!` and then `HELLO !!` through the page; the radio stored both, final value `HELLO !!`.
+
+### Menu group 1-3 and FM/AM (2026-12-21)
+Read through the page's menu walker (the earlier dump missed sub-group 1-3): `1-3-1` `144- 145 MHz` (a band-range choice; this value reads as 144-145 MHz on this radio), `1-3-2` OFF, `1-3-3` OFF, **`1-3-4` FM (FM/AM mode; manual: switch band A to AM here)**, **`1-3-5` OFF (AIP, advanced intercept point)**, `1-3-6` WIDE (probably FM bandwidth). Tested through the page: `1-3-4`, OK, knob +1, OK gave `AM`, and the frequency text then carries `0x15` in place of the decimal point (`0145\x15500`), as already seen from the COM mode flag; the same steps set it back to `FM` (COM `BUF` again reports mode 0).
+
+### The web page can drive everything above (2026-12-21)
+`/head` runs the same sequences used in the research: menu jump, value edit, typing text (verified: `Hello !!` and `HELLO !!` into 1-1-1), tone frequency (`F`, `88`, knob, `8C`; verified against COM tone index 09 -> 11 -> 09), memory channel list and recall, squelch and volume frames (squelch verified: `/squelch/a/0` makes panel `J` = 1, `/squelch/a/16` closes it), tuning step (`/step/±1`, verified against COM step index 3 -> 2 -> 3) and go-to-frequency (learn the step with one click, then one knob frame; 146.000 wraps to 144.000 because it is the band edge).
