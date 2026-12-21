@@ -46,6 +46,11 @@ input[type=number]{width:70px;background:#0b0e12;color:var(--tx);border:1px soli
 <div class="row"><button data-t="-10">−10</button><button data-t="-1">−1</button><button data-t="1">+1</button><button data-t="10">+10</button>
 <input type="number" id="knobn" value="5" min="-127" max="127"><button id="knobgo">turn</button></div>
 <div class="row"><label>Scan</label><button data-k="scan_start">Band scan</button><button data-k="scan_stop">Stop</button></div>
+<div class="row"><label>Squelch A</label><input type="range" id="sqa" min="0" max="31" value="16"><span id="sqav" class="note">16</span>
+<label style="min-width:auto">B</label><input type="range" id="sqb" min="0" max="31" value="16"><span id="sqbv" class="note">16</span></div>
+<div class="row"><label>Volume</label><input type="range" id="vo1" min="0" max="24" value="0"><span id="vo1v" class="note">0</span>
+<label style="min-width:auto">2</label><input type="range" id="vo3" min="0" max="24" value="0"><span id="vo3v" class="note">0</span><span class="note">(capped at 24; which is band A or B is not yet known)</span></div>
+<div class="row"><label>Tuning step</label><button id="stm">smaller</button><button id="stp">larger</button><span class="note">via F, STEP, knob, OK</span></div>
 <div class="row"><label>Tone Hz</label><select id="tsel" style="background:#0b0e12;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px"></select><button id="tgo">set tone freq</button><span class="note" id="tonemsg"></span></div>
 <div class="row"><label>Go to MHz</label><input type="number" id="gof" step="0.0125" placeholder="145.500" style="width:110px"><button id="gobtn">go</button><span class="note" id="gomsg"></span></div>
 <div class="row"><label>Menu item</label><select id="msel" style="background:#0b0e12;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px;max-width:220px"></select><button id="mgo">open</button><span class="note" id="mmsg"></span></div>
@@ -78,6 +83,8 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
  else if(b.dataset.seq)seq(b.dataset.seq.split(','));
  else if(b.dataset.t)post('/tune/'+b.dataset.t);
  else if(b.id==='knobgo')post('/tune/'+Math.max(-127,Math.min(127,parseInt($('knobn').value||'0',10))));
+ else if(b.id==='stm'){post('/step/-1')}
+ else if(b.id==='stp'){post('/step/1')}
  else if(b.id==='tgo'){setTone(parseFloat($('tsel').value))}
  else if(b.id==='memscan'){scanMem()}
  else if(b.dataset.recall){recallMem(parseInt(b.dataset.recall,10))}
@@ -240,6 +247,7 @@ function poll(){fetch('/state').then(function(r){return r.json()}).then(render).
 window.D700={menuGoto:menuGoto,typeText:typeText,storeChannel:storeChannel,gotoHz:goto,key:key,post:post,cur:cur};
 CTCSS.forEach(function(f){var o=document.createElement('option');o.value=f;o.textContent=f.toFixed(1);$('tsel').appendChild(o)});
 window.D700.setTone=setTone;window.D700.scanMem=scanMem;window.D700.recallMem=recallMem;
+[['sqa','/squelch/a/'],['sqb','/squelch/b/'],['vo1','/volume/c1/'],['vo3','/volume/c3/']].forEach(function(p){var e=$(p[0]);e.addEventListener('change',function(){$(p[0]+'v').textContent=e.value;post(p[1]+e.value)})});
 poll();setInterval(poll,500);
 })();
 </script></body></html>

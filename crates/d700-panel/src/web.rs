@@ -8,6 +8,7 @@
 
 use crate::PanelHandle;
 use d700_core::panel::{Key, PanelState};
+use d700_core::panel::VolumeChannel;
 use d700_core::Band;
 
 /// The mock-up page with the live script appended. The mock-up itself is unchanged on disk.
@@ -177,6 +178,30 @@ pub fn route(
                 _ => return text(404, "unknown key"),
             };
             match h.press(key) {
+                Ok(()) => text(200, "ok"),
+                Err(e) => text(500, &e.to_string()),
+            }
+        }
+        ("POST", p) if p.starts_with("/squelch/") || p.starts_with("/volume/") => {
+            if x_d700 != "1" {
+                return text(403, "missing X-D700 header");
+            }
+            // /squelch/<a|b>/<0..63>  and  /volume/<c1|c3>/<0..63> (the link caps volume).
+            let mut parts = p.trim_start_matches('/').split('/');
+            let kind = parts.next().unwrap_or("");
+            let which = parts.next().unwrap_or("");
+            let level = match parts.next().and_then(|v| v.parse::<u8>().ok()) {
+                Some(l) if l <= 0x3F && parts.next().is_none() => l,
+                _ => return text(400, "level must be a whole number from 0 to 63"),
+            };
+            let r = match (kind, which) {
+                ("squelch", "a") => h.set_squelch(Band::A, level),
+                ("squelch", "b") => h.set_squelch(Band::B, level),
+                ("volume", "c1") => h.set_volume(VolumeChannel::C1, level),
+                ("volume", "c3") => h.set_volume(VolumeChannel::C3, level),
+                _ => return text(404, "unknown control"),
+            };
+            match r {
                 Ok(()) => text(200, "ok"),
                 Err(e) => text(500, &e.to_string()),
             }
