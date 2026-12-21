@@ -7,7 +7,8 @@
 //! this server never approves).
 
 use crate::PanelHandle;
-use d700_core::panel::{Band, Key, PanelState};
+use d700_core::panel::{Key, PanelState};
+use d700_core::Band;
 
 /// The mock-up page with the live script appended. The mock-up itself is unchanged on disk.
 pub const PAGE: &str = include_str!("../../../ui/design/app-demo.html");
