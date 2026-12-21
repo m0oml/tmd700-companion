@@ -423,3 +423,9 @@ Tested on menu 1-1-2 (display contrast, level 8), restored afterwards. Navigatio
 - `8C` again: **commit**: `b0112200` + `c000 ...LEVEL  9`; re-reading the item later shows 9 (stored).
 - `82` leaves the menu (field `2` back to 0).
 Text items (callsign, comments) probably edit one character at a time with the knob and OK moving the cursor (`<7`/`<8` looks like the cursor position); not yet tried. To change a setting safely read the value back after committing.
+
+### TNC key lead (2026-12-21): `A4`
+With COM `TNC` as ground truth, a scan of every candidate key after F (tap and hold) found only `A4` that changed anything: after `A4` the panel sends `f` then `2I` (field `2` = `I`), and **the COM port stops answering** (`ID`, `PS`, `TNC` all `?`), which is what the manual says happens when the TNC is on, because the COM port is then wired to the TNC. Further `A4` and `B0` presses did nothing in that state. The state is not saved: a standby cycle (stop the heartbeat, wake again) brings the radio back with `TNC 0` and COM working.
+- Other `f`/`2x` codes seen earlier: `A1` -> `2C`, `A3` -> `2B`, `B0` -> `2A` (these may be other mic/PF-style keys or TNC/APRS indicator states); not identified.
+- Unproven: that `A4` is the [TNC] key and which mode it selected (APRS or packet). A bare CR on COM gave no prompt at 9600 (APRS mode would not prompt). The second step of the manual's sequence ([F] held 1 s, [TNC] again, for packet mode) gave no frames in the run after the radio had been left in that state, so it needs a clean retest after a fresh wake.
+- For the digipeater: the TNC and its digipeater settings are configured through menu group 3 (APRS items, now readable and editable over the panel link) or, in packet mode, TNC commands over the COM port, which is the thing the app is meant to leave free.
