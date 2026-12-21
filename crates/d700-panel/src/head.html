@@ -55,6 +55,7 @@ input[type=number]{width:70px;background:#0b0e12;color:var(--tx);border:1px soli
 <section class="card"><h2 id="scrTitle">Screen</h2>
 <div id="scr" class="screen">–</div>
 <div id="scrCtl" class="row"></div>
+<div class="row"><label>Type text</label><input id="ttext" maxlength="30" placeholder="text for an open menu text item" style="flex:1;min-width:160px;background:#0b0e12;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px"><button id="tbtn">type</button><span class="note" id="tmsg"></span></div>
 <div id="scrExtra"></div>
 </section>
 
@@ -74,6 +75,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
  else if(b.dataset.seq)seq(b.dataset.seq.split(','));
  else if(b.dataset.t)post('/tune/'+b.dataset.t);
  else if(b.id==='knobgo')post('/tune/'+Math.max(-127,Math.min(127,parseInt($('knobn').value||'0',10))));
+ else if(b.id==='tbtn'){typeText($('ttext').value)}
  else if(b.id==='mgo'){menuGoto($('msel').value)}
  else if(b.id==='stbtn'){var n=parseInt($('stch').value,10);if(n>=1&&n<=1000)storeChannel(n)}
  else if(b.id==='gobtn'){var v=parseFloat($('gof').value);if(v>0)goto(Math.round(v*1e6))}
@@ -118,6 +120,33 @@ async function storeChannel(n){
  s=await cur();var now=parseInt(fld(s,'P').slice(1),10);
  if(now!==n){m.textContent='channel screen shows '+now+', not '+n+'; cancelled';await key('vfo');return}
  await key('0x84');await sleep(1200);m.textContent='stored in channel '+n}
+
+var ALNUM='0123456789abcdefghijklmnopqrstuvwxyz',SPECIAL=' !"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+function shownChar(s){var c=fld(s,'c'),k=c.indexOf('\u0006'),cu=parseInt(c[2],10)||0;return k<0?'?':(c[k+1+cu]||'?')}
+function validC(x){return fld(x,'c').indexOf('\u0006')>=0}
+function curIdx(x){return parseInt(fld(x,'c')[2],10)||0}
+async function waitChar(pred,ms){var s=await waitFor(function(x){return validC(x)&&pred(shownChar(x))},ms||3500);return s?shownChar(s):shownChar(await waitFor(validC,2000)||await cur())}
+function cls(c){return ALNUM.indexOf(c)>=0?'a':(SPECIAL.indexOf(c)>=0?'s':'x')}
+async function typeText(str){
+ var m=$('tmsg');var s=await cur();
+ if(fld(s,'c').slice(0,2)!=='01'){m.textContent='open a text item and press OK (edit mode) first';return}
+ await key('ctrl_a');await waitFor(function(x){return validC(x)&&shownChar(x)==='\u0014'},3000);
+ for(var i=0;i<str.length;i++){
+  var ch=str[i],lower=ch.toLowerCase(),want=ALNUM.indexOf(lower)>=0?'a':'s';
+  if(want==='s'&&SPECIAL.indexOf(ch)<0){m.textContent='cannot type '+JSON.stringify(ch);return}
+  var shown=shownChar(await waitFor(validC,3000)||await cur());
+  if(shown==='\u0014'||shown==='?'){await post('/tune/1');shown=await waitChar(function(c){return c!=='\u0014'&&c!=='?'})}
+  for(var t=0;t<5&&cls(shown.toLowerCase())!==want;t++){var prev=shown;await key('vfo');shown=await waitChar(function(c){return c!==prev})}
+  if(cls(shown.toLowerCase())!==want){m.textContent='lost the character set at position '+(i+1)+' (shows '+shown+')';return}
+  var set=want==='a'?ALNUM:SPECIAL,from=set.indexOf(shown.toLowerCase()),to=set.indexOf(want==='a'?lower:ch);
+  var d=(to-from+set.length)%set.length;
+  if(d){await post('/tune/'+d);await waitChar(function(c){return c.toLowerCase()===(want==='a'?lower:ch)})}
+  var now=shownChar(await waitFor(validC,3000)||await cur());
+  if(now!==ch&&now.toLowerCase()===lower&&lower!==ch.toUpperCase()+'x'){await key('mr');await waitChar(function(c){return c===ch})}
+  if(shownChar(await waitFor(validC,3000)||await cur())!==ch){m.textContent='position '+(i+1)+' shows '+shownChar(await cur())+' not '+ch+'; stopped';return}
+  if(i<str.length-1){await key('low');await waitFor(function(x){return validC(x)&&curIdx(x)===i+1},4000)}
+  m.textContent='typed '+(i+1)+'/'+str.length}
+ m.textContent='typed; press OK to store, ESC to cancel'}
 function mhz(hz){return hz==null?'—':(hz/1e6).toFixed(4).replace(/0$/,'')}
 var TONE=['','TONE','CTCSS','DCS'],SHIFT=['','+','−'];
 function chip(t,c){return '<span class="chip '+(c||'')+'">'+t+'</span>'}
@@ -150,7 +179,7 @@ function render(s){S=s;var f=s.fields||{};
  $('bandA').innerHTML=bandHtml('A',s);$('bandB').innerHTML=bandHtml('B',s);
  var mode=f['2']||'0',t=$('scrTitle'),scr=$('scr'),ctl=$('scrCtl'),ex=$('scrExtra');ctl.innerHTML='';ex.innerHTML='';
  var L1=s.lines||{};
- if(mode==='2'&&s.menu){t.textContent='Menu';var a=f['b']||'',c=f['c']||'',edit=c.slice(0,3)==='010';
+ if(mode==='2'&&s.menu){t.textContent='Menu';var a=f['b']||'',c=f['c']||'',edit=c.slice(0,2)==='01';
   var val=c.slice(3).replace(/\u0006/g,'[').replace(/\u000f/g,']').replace(/\u0014/g,'·');
   scr.innerHTML='<div class="mono">'+esc(menuName(a))+'</div><div class="big mono">'+esc(val.trim()||'(list)')+'</div>'+(edit?'<div class="note">editing text: knob picks the character</div>':'');
   ctl.innerHTML='<button data-m="-1">◀ prev</button><button data-m="1">next ▶</button><button data-mk="ok" class="hot">OK</button><button data-mk="0x81" class="warn">ESC</button><button data-mk="menu">MNU</button>'
@@ -174,6 +203,7 @@ function render(s){S=s;var f=s.fields||{};
 }
 function poll(){fetch('/state').then(function(r){return r.json()}).then(render).catch(function(){$('link').textContent='LINK LOST';$('link').className='bad'})}
 (function(){var sel=$('msel');Object.keys(L).filter(function(k){return k.split('-').length===(k[0]==='1'?3:2)}).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=k+' · '+L[k];sel.appendChild(o)})})();
+window.D700={menuGoto:menuGoto,typeText:typeText,storeChannel:storeChannel,gotoHz:goto,key:key,post:post,cur:cur};
 poll();setInterval(poll,500);
 })();
 </script></body></html>
