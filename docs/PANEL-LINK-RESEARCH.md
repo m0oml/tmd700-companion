@@ -285,3 +285,20 @@ Fresh wake per key, key pressed five times, full state after each press (frames 
 - Read-only replies seen: `FQ 00145500000,3`, `BC 0,0`, `DL 1`, `BY 0,0`, `BY 1,0`, `TNC` -> `0`.
 - **Correction to the documents:** with a band in VFO mode `BUF` returns **13 fields**, with no channel and no lockout field: `BUF 0,00145500000,3,0,0,1,0,0,09,0010,09,000600000,0`. The 15-field long form (channel after the band, lockout last) is what the K7JAR/F6DQM documents give; it probably applies to a band on a memory channel but has not been seen. `reply::parse_buf` accepts both; `tools/field_map.py` accepts only the 13-field form. The **`BUF` write encoder in `command.rs` still emits the 15-field form and is unverified**: do not send it to the radio until a write has been tried on a throwaway VFO setting.
 - The radio was awake through the panel link while probing (heartbeat running). Whether the COM port answers with the panel link idle has not been tested.
+
+### Field names from COM cross-check (2026-12-21, `tools/field_map.py --go`, band A)
+Each setting was changed over COM with `BUF`/`PC`, the panel link watched, then restored and verified (band A `BUF` and power identical afterwards). Raw result: `captures/fieldmap-20261221-105337.json` (local).
+
+| Panel field | Meaning (band A) | Values seen |
+|---|---|---|
+| `D` | offset direction (shift) | 0 none, 1 plus, 2 minus |
+| `F` | reverse | 0 off, 1 on |
+| `@` | tone mode | 1 tone, 2 CTCSS, 3 DCS (tone on = 1 was already the start state) |
+| `B` | TX power | 0 High, 1 Medium, 2 Low (same digits as `PC`) |
+| `N` | frequency frame | AM mode replaced the `.` with byte `0x15` (`N0145\x15500`) |
+
+- Tuning step (`BUF` step index) changed no panel field: the head is not told the step. CTCSS/DCS/tone *index* changes were not tried.
+- Band B is expected to use the matching neighbours (`C` for power is consistent: `PC 1` read High and `C` started at 0). Band B shift/reverse/tone fields are unconfirmed; run `field_map.py --go --band 1`.
+- This corrects the earlier guess that `@` was a control-band marker: it is the tone mode, which fits `@` changing after keys 84 and 88 (one of them is probably TONE).
+- **The COM port answers only while the radio is awake over the panel link.** With the heartbeat stopped for 20 s the COM port was silent (CTS high, no reply). The radio also sends an unsolicited `PS 1` line on COM as it wakes. The app should always keep the panel link up, which it needs anyway.
+- A write over COM works: `BUF` writes in the 15-field form were NOT used (the tool writes back the 13-field form it read), and the radio accepted them and restored band A exactly. So the 13-field form is the one to use for VFO writes.

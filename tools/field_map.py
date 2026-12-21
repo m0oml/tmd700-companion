@@ -75,17 +75,21 @@ class Rig:
         raise SystemExit("the radio did not wake over the panel link")
 
     def ask(self, cmd, wait=1.5):
+        """Send one command; return the reply line that starts with the command word (unsolicited
+        lines such as `PS 1` are ignored). Returns '' if none arrives."""
+        import select
+        word = cmd.split(" ")[0]
         os.write(self.com, cmd.encode() + b"\r")
         out, end = b"", time.monotonic() + wait
         while time.monotonic() < end:
             self.pump(0.05)
-            import select
             r, _, _ = select.select([self.com], [], [], 0)
             if r:
                 out += os.read(self.com, 256)
-                if out.endswith(b"\r"):
-                    break
-        return out.decode("latin1").strip()
+                for line in out.decode("latin1").split("\r")[:-1]:  # complete lines only
+                    if line.strip().startswith(word) or line.strip() in ("?", "N"):
+                        return line.strip()
+        return ""
 
     def snapshot(self):
         return dict(self.head.state)
