@@ -436,3 +436,11 @@ With COM `TNC` as ground truth, a scan of every candidate key after F (tap and h
 - **1750 Hz tone burst (TM-D700E):** Mic [CALL] sends it directly; menu 1-7-3 ("1750 KEY") makes the head's [CALL] button a [1750] button instead. This radio reads 1-7-3 = `CALL` (menu 1-8-4 = `1750` is a mic PF key assignment). Whether key `85` then triggers the burst over the panel link has not been tested.
 - Transmitting from the app therefore needs the body's mic input, the TNC (APRS / packet), or COM `TX`/`RX` (documented, kept for the research tools only).
 - Data point: COM `DL 0` (single band) changed panel field `=` 0 -> 4, so bit 4 of `=` is not only the TX band as first decoded; the `=` decoding needs rechecking against `BC` over COM.
+
+### Field checks from COM changes (2026-12-21)
+- TX power: `PC 0,n` changes panel `B` (band A) and `C` (band B) as already mapped (0 high, 1 medium, 2 low).
+- `BC 0,1` (TX band B) moves bit 1 of `=` (4 -> 7 when control A/TX B); `DL 0` (single band) set `=` bit 2 (0 -> 4), so `=` carries dual/single-band, TX band and control band, not just the two bands.
+- Squelch fully open (`SQ 0,00`) makes `J` = 1; transmitting makes `J` = 2 and `L` = 70 (see above). Volume and squelch levels do not appear in any panel field: they only travel head to body (`C0`-`C3`), so the app must keep its own copy.
+- AM mode shows only as `0x15` in the frequency text (`N`).
+- **COM addresses band B only while B is the control band**: with control on A, `BUF 1`, `FQ`, `PC 1` and band B writes returned `?`; after `8E` they worked. Research scripts must press `8E` before band B COM work and `8D` afterwards.
+- Still unexplained (no COM command changes them): `Z`, `[`, `7`, `i`, `j`, `k`, `;`, `0xCC`, `0xFF`, `X`/`Y` (probably per-band memory-channel numbers: `000`), `R`/`S` (memory names, blank in VFO), `Q`, `P`.
