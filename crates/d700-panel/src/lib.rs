@@ -278,7 +278,7 @@ mod tests {
         l.press(Key::Call).unwrap();
         l.pump(Duration::from_millis(200)).unwrap();
         assert_eq!(l.state().text_a.as_deref(), Some("CALL"));
-        assert_eq!(l.state().function, Some(true));
+        assert_eq!(l.state().reverse_a, Some(true));
         l.press(Key::ScanStart).unwrap();
         l.pump(Duration::from_millis(200)).unwrap();
         assert_eq!(l.state().scanning, Some(true));

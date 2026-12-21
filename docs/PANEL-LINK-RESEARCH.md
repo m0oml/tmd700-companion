@@ -336,3 +336,13 @@ Fresh wake, band A control (`8D`), 10 presses of each key with the panel frames 
 - **`84` recalls the 144.000 call channel**: frequency 144.000, tone off, CTCSS on, panel `P` shows `0 18`; pressing again changes nothing. (`85` earlier made the text field read `CALL`, so 84 and 85 are both call-related; which is which is still open.)
 - **`83` did nothing** in this state for band A. Earlier it changed band B when band B was the control band, so its effect depends on state (the earlier "memory recall" frequencies for 83 and 8F were probably this stepping, not stored memories).
 - So frequency changes over the panel link alone are possible, in coarse steps, without the knob. Open: find the key that steps up and the key or step that gives fine tuning; check the other unnamed keys (`8C`, `99`, `9D`..) for frequency effects with `BUF` as ground truth.
+
+### Key scan against band A `BUF` (2026-12-21)
+Keys `81`-`9F` except `8D 8E 9D 9E 8F`, five presses each, fresh wake, band A written to a known baseline first, band A `BUF` read over COM after every press. Log: `captures/keyscan-*.log` (local).
+- **`89` toggles band A's reverse flag**: it is the **REV key**, not F. The `F0/F1` frame the decoder called "function" is band A's reverse flag (`F`; band B's is `G`). Renamed `Key::Reverse` and `Frame::ReverseA`/`reverse_a`. There is no known F key code now.
+- **`88` cycles band A tone, CTCSS, DCS (BUF fields tone/ctcss/dcs)**: the TONE key, confirmed on band A too.
+- `84` and `85` both go to 144.000 (call channel); `85` also toggled reverse in the window. `95` also tuned 144.000 (call scan start).
+- **`96` changed band A's whole setup**: 433.500 (step 6, reverse on, tone index 14, CTCSS index 3, offset 1.6 MHz), then 145.500, then 430.000 across five presses (a band or memory change; exact meaning unknown). It is the only key besides `8F` that moves the frequency to something new.
+- Keys with no `BUF` effect for band A (they may still change panel-only state): `81 82 83 86 87 8A 8B 8C 90-94 97-9C 9F`.
+- No key steps the frequency up and no key gives a fine step: `8F` (600 kHz down) is the only stepper.
+- Caution: after the scan band A was found at 433.500 on the next wake, although the scan's own final restore had put 145.500 back and the `BUF` read confirmed it. It was restored again and stayed stable for 16 s. Why the earlier restore did not stick across standby is unknown; check `BUF 0` after a standby cycle before trusting a restore.

@@ -43,7 +43,7 @@ fn opt_str(v: &Option<String>) -> String {
 
 pub fn state_json(s: &PanelState) -> String {
     format!(
-        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"function\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"beeps\":{},\"pings\":{}}}",
+        "{{\"message\":{},\"freq_a_hz\":{},\"freq_b_hz\":{},\"text_a\":{},\"text_b\":{},\"squelch_open_a\":{},\"squelch_open_b\":{},\"scanning\":{},\"reverse_a\":{},\"tone_a\":{},\"power\":{},\"control_band\":{},\"tx_band\":{},\"beeps\":{},\"pings\":{}}}",
         opt_str(&s.power_on_message),
         opt(s.freq_a_hz),
         opt(s.freq_b_hz),
@@ -52,7 +52,7 @@ pub fn state_json(s: &PanelState) -> String {
         opt(s.squelch_open_a),
         opt(s.squelch_open_b),
         opt(s.scanning),
-        opt(s.function),
+        opt(s.reverse_a),
         opt(s.tone_a),
         s.power.map_or("null".into(), |p| format!("\"{p:?}\"")),
         s.control_band().map_or("null".into(), |b| format!("\"{b:?}\"")),
@@ -108,7 +108,7 @@ pub fn route(
             }
             let key = match &p[5..] {
                 "call" => Key::Call,
-                "func" => Key::Function,
+                "rev" => Key::Reverse,
                 "scan_start" => Key::ScanStart,
                 "scan_stop" => Key::ScanStop,
                 "ctrl_a" => Key::ControlA,

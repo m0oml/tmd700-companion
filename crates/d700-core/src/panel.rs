@@ -65,8 +65,8 @@ pub enum Frame {
     SquelchOpen { band: Band, open: bool },
     /// `I`: scan flag, "800" while a scan is running, "000" otherwise (likely).
     Scan(String),
-    /// `F`: function-key flag (likely).
-    Function(bool),
+    /// `F`: band A reverse flag (checked over COM; band B's is `G`).
+    ReverseA(bool),
     /// `@`: band A tone mode (checked over COM): 0 off, 1 tone, 2 CTCSS, 3 DCS. Band B uses `A`.
     ToneA(u8),
     /// `C`: band B transmit power (checked over COM): 0 High, 1 Medium, 2 Low. Band A uses `B`. The
@@ -135,7 +135,7 @@ pub fn parse_frame(bytes: &[u8]) -> Frame {
             open: payload_flag(&payload),
         },
         'I' => Frame::Scan(payload.clone()),
-        'F' => Frame::Function(payload_flag(&payload)),
+        'F' => Frame::ReverseA(payload_flag(&payload)),
         '@' => payload
             .trim()
             .parse()
@@ -155,8 +155,9 @@ pub enum Key {
     /// `0x88`: the TONE key (field `A`, band B's tone mode, cycles 0, 1, 2 on each press, and `A` was
     /// confirmed over COM to be the tone mode: 0 off, 1 tone, 2 CTCSS, 3 DCS).
     Tone,
-    /// `0x89`: likely the F (function) key.
-    Function,
+    /// `0x89`: the REV key: toggles band A's reverse flag (checked with `BUF` over COM). It was
+    /// previously guessed to be F.
+    Reverse,
     /// `0x8D`: selects band A as the control band (the band the other keys act on).
     ControlA,
     /// `0x8E`: selects band B as the control band.
@@ -183,7 +184,7 @@ impl Key {
         match self {
             Key::Call => 0x85,
             Key::Tone => 0x88,
-            Key::Function => 0x89,
+            Key::Reverse => 0x89,
             Key::Low => 0x8A,
             Key::ControlA => 0x8D,
             Key::ControlB => 0x8E,
@@ -245,7 +246,7 @@ pub struct PanelState {
     pub squelch_open_a: Option<bool>,
     pub squelch_open_b: Option<bool>,
     pub scanning: Option<bool>,
-    pub function: Option<bool>,
+    pub reverse_a: Option<bool>,
     pub tone_a: Option<u8>,
     pub power: Option<Power>,
     /// Latest raw payload of every state frame, keyed by its command character. Lets a UI show fields
@@ -362,7 +363,7 @@ impl PanelState {
                 open,
             } => self.squelch_open_b = Some(*open),
             Frame::Scan(p) => self.scanning = Some(p.trim() != "000" && !p.trim().is_empty()),
-            Frame::Function(f) => self.function = Some(*f),
+            Frame::ReverseA(f) => self.reverse_a = Some(*f),
             Frame::ToneA(b) => self.tone_a = Some(*b),
             Frame::PowerLevel(p) => self.power = Some(*p),
             Frame::WakeAck | Frame::Other { .. } => {}
@@ -449,7 +450,7 @@ mod tests {
                 open: false
             }
         );
-        assert_eq!(parse_frame(b"F1"), Frame::Function(true));
+        assert_eq!(parse_frame(b"F1"), Frame::ReverseA(true));
         assert_eq!(parse_frame(b"@2"), Frame::ToneA(2));
         assert_eq!(parse_frame(b";1"), Frame::Beep(1));
         assert_eq!(parse_frame(b""), Frame::WakeAck);
