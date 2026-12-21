@@ -212,6 +212,13 @@ pub enum Key {
     /// `0x8C`: [OK] while a setting is being changed (confirmed: it commits the step size); when no
     /// setting is open it toggles the control band like the CTRL key.
     Ok,
+    /// `0x82`: [MNU]: opens and closes the menu (field `2` = 2 while open).
+    Menu,
+    /// `0x81`: [PM] modifier; the next key `0x88`..`0x8C` recalls PM1..PM5.
+    Pm,
+    /// `0x97`: [F] held for 1 s; the next key is read in the second row (`0x84` TNC, `0x88` LIST,
+    /// `0x89` terminal, `0x8B` MSG, `0x8C` POS).
+    FunctionLong,
     Code(u8),
 }
 
@@ -230,6 +237,9 @@ impl Key {
             Key::Mhz => 0x86,
             Key::Mute => 0x8B,
             Key::Ok => 0x8C,
+            Key::Menu => 0x82,
+            Key::Pm => 0x81,
+            Key::FunctionLong => 0x97,
             Key::Vfo => 0x83,
             Key::Mr => 0x84,
             Key::ScanStart => 0x93,
