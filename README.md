@@ -28,6 +28,8 @@ GPL-3.0-or-later. **Use a dummy load for anything that can transmit.**
 cargo run -p d700-panel --bin d700_live -- /dev/serial/by-id/<your-5V-uart> 8700
 ```
 
+Native window (Tauri, no browser): `cargo run -p d700-app` (finds the CH340 adapter by itself; or pass a port, or `--sim`). Needs the WebKitGTK development packages.
+
 With no radio: `cargo run -p d700-panel --bin d700_live -- --sim 8700` serves the page from a simulated body.
 
 Then open <http://127.0.0.1:8700/head> (head replacement) or `/` (design mock-up with a live header).

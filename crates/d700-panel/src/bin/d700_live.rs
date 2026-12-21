@@ -8,7 +8,6 @@
 //! The buttons press only named keys (CALL, A/B, F, scan start/stop). Ctrl-C stops it and the
 //! radio drops to standby. Use the 5 V panel adapter, never the RS-232 one.
 use d700_panel::{web, PanelLink, SerialTransport};
-use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 
 fn main() {
@@ -32,40 +31,5 @@ fn main() {
     });
     let listener = TcpListener::bind(("127.0.0.1", http)).expect("bind");
     println!("open http://127.0.0.1:{http}/   (Ctrl-C to stop)");
-    for stream in listener.incoming().flatten() {
-        let mut r = BufReader::new(&stream);
-        let mut line = String::new();
-        if r.read_line(&mut line).unwrap_or(0) == 0 {
-            continue;
-        }
-        let mut it = line.split_whitespace();
-        let (method, path) = (
-            it.next().unwrap_or("").to_string(),
-            it.next().unwrap_or("").to_string(),
-        );
-        let (mut host, mut x) = (String::new(), String::new());
-        loop {
-            let mut h = String::new();
-            if r.read_line(&mut h).unwrap_or(0) == 0 || h.trim().is_empty() {
-                break;
-            }
-            if let Some((k, v)) = h.split_once(':') {
-                match k.trim().to_ascii_lowercase().as_str() {
-                    "host" => host = v.trim().to_string(),
-                    "x-d700" => x = v.trim().to_string(),
-                    _ => {}
-                }
-            }
-        }
-        let resp = web::route(&handle, &method, &path, &host, &x, http);
-        let reason = if resp.status == 200 { "OK" } else { "Error" };
-        let head = format!(
-            "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
-            resp.status, resp.content_type, resp.body.len()
-        );
-        let mut s = &stream;
-        let _ = s
-            .write_all(head.as_bytes())
-            .and_then(|_| s.write_all(resp.body.as_bytes()));
-    }
+    web::serve(&handle, listener, http);
 }

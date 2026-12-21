@@ -1,0 +1,14 @@
+[package]
+name = "d700-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TM-D700 head replacement: a native window (Tauri) around the panel-link server."
+
+[dependencies]
+d700-core = { path = "../d700-core" }
+d700-panel = { path = "../d700-panel" }
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
