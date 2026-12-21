@@ -10,7 +10,7 @@
     [['t:-10','−10'],['t:-1','−1'],['t:1','+1'],['t:10','+10'],['vfo','VFO'],['mr','MR'],['call','CALL'],['tone','TONE'],['low','LOW'],['ctrl_a','Control A'],['ctrl_b','Control B'],['tx_a','TX A'],['tx_b','TX B'],['rev','REV'],['scan_start','Scan'],['scan_stop','Stop scan'],['f','F'],['f_long','F (1 s)'],['pm','PM'],['menu','MNU'],['ok','OK'],['mhz','MHz'],['mute','MUTE']]
       .map(function (k) { return '<button data-k="' + k[0] + '" style="padding:5px 12px;border-radius:7px;border:0;background:#252b35;color:#c3cde0;cursor:pointer">' + k[1] + '</button>'; }).join('') +
     '<span id="lv-msg" style="min-width:90px"></span>';
-  document.querySelector('.tabs').appendChild(bar);
+  var barHidden = bar; // superseded by the control panel below
   bar.addEventListener('click', function (e) {
     var k = e.target.getAttribute && e.target.getAttribute('data-k');
     if (!k) return;
@@ -171,5 +171,60 @@
     st.style.gridTemplateColumns = '1fr';
     st.innerHTML = '<div class=card><h3>SATELLITE <em>not available yet</em></h3><div class=note style="font-size:13px;line-height:1.7">The radio sends nothing about satellites over the panel link, so this tab needs data from outside: orbital elements (TLE) and your locator, to predict passes and the Doppler shift. That part is not built. The radio itself can already be set up for a pass from the Memories tab (FM only, 5 kHz steps) and the engineering page (tone, shift).</div></div>';
   }
+
+  // ---- Control panel (always visible): tuning, step, go-to frequency, VFO/MR/CALL, squelch, volume ----
+  var tabsEl = document.querySelector('.tabs');
+  var ctl = document.createElement('div');
+  var cc = 'padding:7px 13px;border:0;border-radius:7px;background:#252b35;color:#c3cde0;cursor:pointer;font-size:13px';
+  function CB(a, t, x) { return '<button data-c="' + a + '" style="' + cc + (x || '') + '">' + t + '</button>'; }
+  function SL(id, label, max, val) { return '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#8892a2;white-space:nowrap">' + label + '<input type="range" id="' + id + '" min="0" max="' + max + '" value="' + val + '" style="width:120px"><b id="' + id + 'v" style="min-width:20px;color:#c3cde0">' + val + '</b></label>'; }
+  ctl.style.cssText = 'background:#161a21;border-bottom:1px solid #2a3039;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center';
+  ctl.innerHTML =
+    '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2;margin-right:4px">TUNE</span>' + CB('t-10', '−10') + CB('t-1', '◀ −1') + CB('t1', '+1 ▶') + CB('t10', '+10') +
+    '<span style="font-size:12px;color:#8892a2;margin-left:6px">step</span><b id="c-step" style="min-width:58px;font-size:13px">—</b>' + CB('s-1', 'smaller') + CB('s1', 'larger') + '</div>' +
+    '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">GO TO</span><input id="c-go" value="" placeholder="MHz" size="9" style="background:#0b0e12;color:#e6e9ef;border:1px solid #2a3039;border-radius:7px;padding:6px 8px">' + CB('go', 'go') + '<span id="c-gomsg" style="font-size:12px;color:#8892a2;min-width:120px"></span></div>' +
+    '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">MODE</span>' + CB('k-vfo', 'VFO') + CB('k-mr', 'MR') + CB('k-call', 'CALL') + CB('k-mhz', 'MHz') + CB('k-ctrl_a', 'control A') + CB('k-ctrl_b', 'control B') + '</div>' +
+    '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">TONE &amp; POWER</span>' + CB('k-tone', 'TONE') + CB('k-rev', 'REV') + CB('k-low', 'power') + CB('k-mute', 'MUTE') + '</div>' +
+    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">KEYS</span>' + CB('k-tx_a', 'TX A') + CB('k-tx_b', 'TX B') + CB('k-scan_start', 'scan') + CB('k-scan_stop', 'stop scan') + CB('k-f', 'F') + CB('k-f_long', 'F (1 s)') + CB('k-pm', 'PM') + CB('k-menu', 'MNU') + CB('k-ok', 'OK') + CB('k-esc', 'ESC') + '</div>' +
+    '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 63, 16) + SL('c-sqb', 'Squelch B', 63, 16) + SL('c-v1', 'Volume 1', 24, 0) + SL('c-v3', 'Volume 2', 24, 0) +
+    '<span style="font-size:11px;color:#8892a2;max-width:260px">The radio does not report these levels, so the sliders start at fixed values and only set them. Which volume is band A or B is not known yet.</span></div>';
+  tabsEl.insertAdjacentElement('afterend', ctl);
+  var css = document.createElement('style');
+  css.textContent = 'body{width:100%!important;height:100vh!important;grid-template-rows:74px 40px auto minmax(0,1fr) 26px!important}.page{overflow:auto}.strip{overflow:hidden}';
+  document.head.appendChild(css);
+  var stepTxt = document.getElementById('c-step');
+  function ctrlHz(s) { return s.control_band === 'B' ? s.freq_b_hz : s.freq_a_hz; }
+  async function measureStep() { // one knob click up and one back; only in VFO, only when not transmitting
+    var s = await cur(); if (s.transmitting_a || s.transmitting_b || f(s, '2') !== '0') return;
+    var h0 = ctrlHz(s); if (h0 == null) return;
+    await post('/tune/1'); await sleep(900); var s2 = await cur(); var d = ctrlHz(s2) - h0;
+    await post('/tune/-1'); await sleep(700);
+    stepTxt.textContent = d > 0 ? (d / 1000) + ' kHz' : '—';
+  }
+  setTimeout(measureStep, 2500);
+  ctl.addEventListener('click', async function (e) {
+    var a = e.target.dataset && e.target.dataset.c; if (!a) return;
+    if (a[0] === 't') { await post('/tune/' + a.slice(1)); }
+    else if (a[0] === 's') { await post('/step/' + a.slice(1)); await sleep(1200); measureStep(); }
+    else if (a[0] === 'k') { await post('/key/' + a.slice(2)); }
+    else if (a === 'go') {
+      var m = document.getElementById('c-gomsg'), want = Math.round(parseFloat(document.getElementById('c-go').value) * 1e6);
+      if (!(want > 0)) { m.textContent = 'enter MHz'; return; }
+      var s = await cur(), start = ctrlHz(s); if (start == null) { m.textContent = 'no frequency'; return; }
+      m.textContent = 'learning step…'; await post('/tune/1'); await sleep(900); var s2 = await cur(); var step = ctrlHz(s2) - start;
+      if (step <= 0) { m.textContent = 'step not learnt (use VFO mode)'; return; }
+      stepTxt.textContent = (step / 1000) + ' kHz';
+      var left = Math.round((want - ctrlHz(s2)) / step);
+      while (left !== 0) { var n = Math.max(-127, Math.min(127, left)); await post('/tune/' + n); left -= n; await sleep(700); }
+      await sleep(800); var s3 = await cur(); m.textContent = 'now ' + (ctrlHz(s3) / 1e6).toFixed(4) + ' MHz' + (Math.abs(ctrlHz(s3) - want) > step / 2 ? ' (target not on a step)' : '');
+    }
+  });
+  [['c-sqa', '/squelch/a/'], ['c-sqb', '/squelch/b/'], ['c-v1', '/volume/c1/'], ['c-v3', '/volume/c3/']].forEach(function (p) {
+    var e = document.getElementById(p[0]), v = document.getElementById(p[0] + 'v');
+    e.addEventListener('input', function () { v.textContent = e.value; });
+    e.addEventListener('change', function () { post(p[1] + e.value); });
+  });
+  // mouse wheel over a band's frequency tunes the control band
+  Array.prototype.forEach.call(bands, function (b) { b.addEventListener('wheel', function (ev) { ev.preventDefault(); post('/tune/' + (ev.deltaY < 0 ? 1 : -1)); }, { passive: false }); b.style.cursor = 'ns-resize'; b.title = 'wheel = tune the control band'; });
   poll(); setInterval(poll, 500);
 })();

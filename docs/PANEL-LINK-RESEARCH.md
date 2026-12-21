@@ -575,3 +575,6 @@ After the walk the panel stream once turned to garbage (the body kept answering 
 
 ### DIM (2026-12-21)
 F then `8C` opens the DIM screen: field `N` text becomes `DIM   3` (then `DIM   4`, ... `DIM OFF`), `H` = `070`, field `4` = 5. The knob steps the level (+1 gave 4, +1 gave OFF, -2 back to 3); `8C` again stores it and returns to the main screen (`H` = 000, field `4` = 0). Tested and left at the starting level (3). The page has a dimmer/brighter control that does this sequence.
+
+### Control panel on the designed UI (2026-12-21)
+The designed UI (`/`, also the app window) had only the header and a row of named keys, so it could not tune or set levels. It now has a panel above every tab: tune -10/-1/+1/+10 and the mouse wheel over a band's frequency, tuning step smaller/larger with a readout (measured from one knob click up and back), go-to MHz, VFO/MR/CALL/MHz, control A/B, TONE/REV/power/MUTE, TX A/B, scan, F, F (1 s), PM, MNU, OK, ESC, and squelch A/B and volume 1/2 sliders (the levels are not reported by the radio, so the sliders only set them). The body is now fluid instead of the mock-up's fixed 1280x800.
