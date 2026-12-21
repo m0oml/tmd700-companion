@@ -444,3 +444,10 @@ With COM `TNC` as ground truth, a scan of every candidate key after F (tap and h
 - AM mode shows only as `0x15` in the frequency text (`N`).
 - **COM addresses band B only while B is the control band**: with control on A, `BUF 1`, `FQ`, `PC 1` and band B writes returned `?`; after `8E` they worked. Research scripts must press `8E` before band B COM work and `8D` afterwards.
 - Still unexplained (no COM command changes them): `Z`, `[`, `7`, `i`, `j`, `k`, `;`, `0xCC`, `0xFF`, `X`/`Y` (probably per-band memory-channel numbers: `000`), `R`/`S` (memory names, blank in VFO), `Q`, `P`.
+
+### Memory channels over the panel link (2026-12-21)
+- **Pick screen:** F (`87`) in VFO mode sends `41` and `P<  1`; the knob frame then changes the channel (`P<  2`, `P:  3`, ...). The marker after `P` is **`<` for a channel that holds data and `:` for an empty one** (the manual's symbols did not survive OCR); the channel number is the last three characters. Walking the knob goes through 1..1000 (the D700 has 1000 channels) then L0/U0..L9/U9 (seen as `U9` when stepping backwards from 1). `83` cancels (`40`, `P0   `).
+- **Store:** F, knob to the channel, then `84` (the MR key is [M.IN] after F) writes the displayed VFO data. Tested as a no-op on channel 2 (recall it, F, `84`, writes the same data back): the reply is `40` + `R` (name) + `N` (frequency) + `P`; COM `BUF` is unchanged. The channel is untouched.
+- **Recall:** `84` sends `R0<name>` (8 characters, e.g. `R0GB3PA   `), `N0<freq>` and `P0<channel>`; the knob skips empty channels. In memory mode COM `BUF 0` has the same 13 fields as VFO (no channel number), `VMC 0,2`.
+- **This radio's programmed channels:** 1 GB3PA 145.500, 2 (no name) 430.000, 18 (no name) 144.000, 20 (no name) 433.500 (tone mode on, index 14).
+- **Clearing a channel needs [MHz] + POWER ON** (manual), which the head link cannot do, so channel clearing is not available from the app unless a key code for it is found. Names (alphanumeric entry) are not tried yet.
