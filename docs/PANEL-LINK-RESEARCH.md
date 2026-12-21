@@ -451,3 +451,11 @@ With COM `TNC` as ground truth, a scan of every candidate key after F (tap and h
 - **Recall:** `84` sends `R0<name>` (8 characters, e.g. `R0GB3PA   `), `N0<freq>` and `P0<channel>`; the knob skips empty channels. In memory mode COM `BUF 0` has the same 13 fields as VFO (no channel number), `VMC 0,2`.
 - **This radio's programmed channels:** 1 GB3PA 145.500, 2 (no name) 430.000, 18 (no name) 144.000, 20 (no name) 433.500 (tone mode on, index 14).
 - **Clearing a channel needs [MHz] + POWER ON** (manual), which the head link cannot do, so channel clearing is not available from the app unless a key code for it is found. Names (alphanumeric entry) are not tried yet.
+
+### The F-row keys: T.SEL, SHIFT, VISUAL, DIM (2026-12-21)
+After F (`87`), the second key gives the second function row (manual: T.SEL, SHIFT, STEP, VISUAL, DIM), verified against COM `BUF`:
+- **F, `88` = T.SEL (tone frequency):** frames `46`, `H?30`, `N0 88.5    ` and `P8  8` (tone index in the `P` number). The knob steps the tone (`N0 91.5`, `N0 94.8`...), `8C` commits (COM tone index changed 09 to 11 after two steps; restored). `83` should abandon (as for STEP).
+- **F, `89` = SHIFT:** applies at once and cycles offset direction none, plus, minus (field `D`, COM direction 0,1,2,0).
+- **F, `8A` = STEP** (already known).
+- **F, `8B` = VISUAL scan:** start frames `24`, `801`, `:1E`, then a stream of `9` frames, `9<two hex digits><level>` (`91E0` ... `92F0`), one per scan position: the bar-graph of the visual scanner. A second F, `8B` stops it. Not yet decoded further (level scale and the channel-to-frequency mapping).
+- **F, `8C` = DIM:** `45`, `H070`, `N0DIM   3  ` (brightness level in the text; levels 0-4 in the manual). The knob should change it, `8C` commit; knob not tried, so the brightness was left unchanged. A second press behaved as a toggle.
