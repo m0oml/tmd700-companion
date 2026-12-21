@@ -553,3 +553,11 @@ Band A keyed over COM (`TX 0`) for 1.8 s into the dummy load: panel `J` = 2 for 
 - The page's APRS list card showed the stored stations while the TNC was on; the header chip reads `live · TNC APRS` from `Z` = 1 and field `3` (1 APRS, 2 packet).
 - **Leaving the LIST screen:** pressing the TNC key (`97`,`84`) while the list is up did not change `Z` for three presses (the `97` modifier stays pending in the list, so the next key is read as a list key), yet `Z` was 0 shortly after the third press; treat the exit from APRS screens as slow and unreliable until a clean exit key is found. COM `BUF` answered normally afterwards.
 - The visual scan card (F, `8B`) draws the 61 bars with the centre highlighted; stop it with F, `8B` again.
+
+### Leaving the APRS list: `87` (2026-12-21)
+In the LIST screen (field `2` = 3, field `4` = 2) each key was tried in a fresh APRS session with 12 s waits:
+- **`87` (F) exits to the main screen**: frames `21`, `40`, `P0`; field `2` = 1, field `4` = 0, TNC stays on, and the knob tunes the VFO again.
+- `84` (the TNC key) does nothing there; `8B` nothing.
+- `8A` switches the list view: frames `o2`, then `o21`..`o25` rows (the same stations as `o1`; probably a second list ordering), pressed again it goes back (`o1`, `o11`...).
+- `89` scrolls the list and `88` / `83` as noted (row / page).
+The earlier "pressing TNC three times turned it off" was a lagging COM-side or panel effect, not a reliable exit; to turn the TNC off use F to leave the screen first, then `97`,`84` (twice if the radio is in APRS mode: APRS -> packet -> off).
