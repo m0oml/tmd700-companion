@@ -42,5 +42,54 @@
       if (demo) { demo.textContent = 'LINK LOST'; demo.style.cssText = 'background:#3a1212;color:#ff8a8a'; }
     });
   }
+
+  // ---- Memories tab: live channel table (scan the radio's stored channels, click a row to recall it) ----
+  var memCard = document.querySelector('#mem .card'), memTab = memCard && memCard.querySelector('table');
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function post(u) { return fetch(u, { method: 'POST', headers: { 'X-D700': '1' } }).then(function (r) { return r.text(); }); }
+  function cur() { return fetch('/state').then(function (r) { return r.json(); }); }
+  function f(s, k) { return (s.fields || {})[k] || ''; }
+  async function until(pred, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 4000)) { var s = await cur(); if (pred(s)) return s; await sleep(250); } return null; }
+  function chNum(s) { var p = f(s, 'P'); return /^0/.test(p) && p.length > 1 ? parseInt(p.slice(1), 10) : NaN; }
+  var rows = [], busy = false;
+  function drawMem(msg) {
+    if (!memTab) return;
+    memTab.innerHTML = '<tr><th>CH</th><th>NAME</th><th>RX</th><th>SHIFT</th><th>TONE</th><th>MODE</th></tr>' + rows.map(function (r) {
+      return '<tr data-ch="' + r.ch + '" style="cursor:pointer"><td>' + String(r.ch).padStart(3, '0') + '</td><td>' + esc(r.name) + '</td><td class=m>' + esc(r.mhz) + '</td><td>' + r.shift + '</td><td>' + r.tone + '</td><td>' + r.mode + '</td></tr>';
+    }).join('') + (rows.length ? '' : '<tr><td colspan=6 style="color:#5d6778">no channels read yet</td></tr>');
+    var h = memCard.querySelector('h3'); h.innerHTML = 'MEMORY CHANNELS <em>' + esc(msg || (rows.length + ' stored channels read from the radio · click a row to recall')) + '</em> <button id="mscan" style="margin-left:10px;padding:4px 10px;border:0;border-radius:6px;background:#252b35;color:#c3cde0;cursor:pointer">' + (busy ? 'scanning…' : 'scan radio') + '</button>';
+  }
+  async function scanMem() {
+    if (busy) return; busy = true; rows = []; drawMem('scanning…');
+    try {
+      await post('/key/vfo'); await sleep(900); await post('/key/mr');
+      var s = await until(function (x) { return chNum(x) > 0; }, 4000);
+      if (!s) { busy = false; drawMem('memory mode not reached'); return; }
+      var seen = {};
+      for (var i = 0; i < 60; i++) {
+        s = await cur(); var ch = chNum(s); if (!(ch > 0) || seen[ch]) break; seen[ch] = 1;
+        var n = f(s, 'N');
+        rows.push({ ch: ch, name: f(s, 'R').slice(1).trim(), mhz: n.slice(1).trim().replace(/\u0015/g, '.'), shift: ['—', '+', '−'][f(s, 'D')] || '?', tone: ['—', 'TONE', 'CT', 'DCS'][f(s, '@')] || '?', mode: n.indexOf('\u0015') >= 0 ? 'AM' : 'FM' });
+        drawMem('scanning… ' + rows.length);
+        var prev = f(s, 'P'); await post('/tune/1'); await until(function (x) { return f(x, 'P') !== prev; }, 4000); await sleep(300);
+      }
+    } catch (e) { }
+    rows.sort(function (a, b) { return a.ch - b.ch; });
+    busy = false; drawMem();
+  }
+  async function recall(n) {
+    await post('/key/mr'); await sleep(900);
+    for (var i = 0; i < 60; i++) { var s = await cur(); if (chNum(s) === n) { drawMem('channel ' + n + ' recalled'); return; } var prev = f(s, 'P'); await post('/tune/1'); await until(function (x) { return f(x, 'P') !== prev; }, 4000); }
+    drawMem('channel ' + n + ' not found');
+  }
+  if (memCard) {
+    drawMem();
+    memCard.addEventListener('click', function (e) {
+      if (e.target.id === 'mscan') scanMem();
+      else { var tr = e.target.closest && e.target.closest('tr[data-ch]'); if (tr && !busy) recall(parseInt(tr.dataset.ch, 10)); }
+    });
+    var side = document.querySelectorAll('#mem .card'); for (var q = 1; q < side.length; q++) side[q].style.opacity = '.45';
+  }
   poll(); setInterval(poll, 500);
 })();
