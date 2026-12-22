@@ -223,6 +223,15 @@
     var e = document.getElementById(p[0]), v = document.getElementById(p[0] + 'v');
     e.addEventListener('input', function () { v.textContent = e.value; });
     e.addEventListener('change', function () { post(p[1] + e.value); });
+    var wt = null;
+    e.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+      var st = ev.shiftKey ? 5 : 1, nv = Math.max(+e.min, Math.min(+e.max, +e.value + (ev.deltaY < 0 ? st : -st)));
+      if (nv === +e.value) return;
+      e.value = nv; v.textContent = nv;
+      clearTimeout(wt); wt = setTimeout(function () { post(p[1] + e.value); }, 120);
+    }, { passive: false });
+    e.title = 'mouse wheel: ±1 (Shift: ±5)';
   });
   // mouse wheel over a band's frequency tunes the control band
   Array.prototype.forEach.call(bands, function (b) { b.addEventListener('wheel', function (ev) { ev.preventDefault(); post('/tune/' + (ev.deltaY < 0 ? 1 : -1)); }, { passive: false }); b.style.cursor = 'ns-resize'; b.title = 'wheel = tune the control band'; });
