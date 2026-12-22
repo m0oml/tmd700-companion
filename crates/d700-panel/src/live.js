@@ -163,7 +163,79 @@
     chips.forEach(function (c) { if (c.textContent === 'DIGI ON' || /^TNC/.test(c.textContent)) { c.dataset.k = c.dataset.k || c.textContent; } });
     chips.forEach(function (c) { if (c.dataset.k === 'DIGI ON') c.style.display = 'none'; else { c.style.display = on ? '' : 'none'; c.textContent = on ? (f(s, '3') === '2' ? 'TNC PACKET' : 'TNC APRS') : 'TNC APRS'; } });
   }
-  setInterval(function () { cur().then(function (s) { drawAprs(s); drawScan(s); drawChips(s); }).catch(function () { }); }, 700);
+
+  // ---- Menu tab: browse and edit the radio's menu (see where you are, step, enter, edit values, jump to an item) ----
+  var ML={'1':'RADIO','2':'SSTV','3':'APRS','1-9':'AUX','2-5':'RSV','1-1':'DISPLAY','1-1-1':'POWER-ON MSG','1-1-2':'CONTRAST','1-2':'AUDIO','1-2-1':'BEEP VOLUME','1-2-3':'SPEAKER','1-2-4':'VOICE','1-2-5':'VOICE VOLUME',
+'1-3':'RECEIVE','1-3-4':'FM/AM MODE','1-3-5':'AIP','1-4':'MEMORY','1-4-1':'AUTO PM STORE','1-4-3':'LOCKOUT','1-4-4':'MEMORY NAME','1-6':'TNC','1-7':'REPEATER','1-7-1':'OFFSET','1-7-2':'AUTO OFFSET','1-7-3':'1750 KEY','1-7-4':'TX HOLD',
+'1-8':'MIC','1-8-1':'PF1','1-8-2':'PF2','1-8-3':'PF3','1-8-4':'PF4','1-9-1':'SCAN RESUME','1-9-2':'VISUAL SCAN','1-9-5':'COM SPEED','1-9-6':'DATA SPEED','1-9-7':'RESET',
+'2-1':'MY CALL','2-2':'MY CALL COLOR','2-3':'MESSAGE','2-4':'MESSAGE COLOR','2-6':'RSV COLOR',
+'3-1':'MY CALLSIGN','3-4':'MY POSITION','3-6':'POSITION COMMENT','3-8':'STATION ICON','3-9':'STATUS TEXT','3-B':'PACKET PATH','3-C':'BEACON TX','3-D':'BEACON INTERVAL','3-E':'UNPROTOCOL','3-J':'PACKET SPEED','3-K':'DIGIPEATER','3-L':'UIDIGI','3-M':'AUTO MSG REPLY','3-N':'REPLY MSG','3-O':'BLN GROUP','3-P':'MSG GROUP'};
+  function mkey(a) { var g = a[1], i = a[2], sb = a[3], lv = a[4]; return g === '1' ? (lv === '0' ? '1' : ('1-' + i + (lv === '1' ? '' : '-' + sb))) : (lv === '0' ? g : g + '-' + sb); }
+  function crumbs(a) {
+    var g = a[1], i = a[2], sb = a[3], lv = a[4], out = [];
+    function nm(k) { return ML[k] ? ML[k] : k; }
+    out.push(nm(g));
+    if (g === '1') { if (lv !== '0') out.push(nm('1-' + i)); if (lv === '2' || lv === '3') out.push(nm('1-' + i + '-' + sb)); }
+    else if (lv === '2' || lv === '3') out.push(nm(g + '-' + sb));
+    return out;
+  }
+  var mpg = document.createElement('div');
+  mpg.className = 'page'; mpg.id = 'menu'; mpg.style.cssText = 'grid-template-columns:1fr 360px;gap:14px;align-content:start';
+  var jumpOpts = Object.keys(ML).filter(function (k) { return /^1-\d-\d$/.test(k) || /^[23]-[0-9A-Z]$/.test(k); }).sort().map(function (k) { return '<option value="' + k + '">' + k + ' · ' + ML[k] + '</option>'; }).join('');
+  mpg.innerHTML = '<div class=card><h3>RADIO MENU <em id="mn-state"></em></h3>' +
+    '<div id="mn-path" style="font-size:13px;color:#8892a2;min-height:18px"></div>' +
+    '<div id="mn-val" style="font-size:30px;font-weight:300;margin:10px 0 4px;min-height:42px;font-variant-numeric:tabular-nums"></div><div id="mn-addr" style="font-size:12px;color:#8892a2;margin-bottom:14px"></div>' +
+    '<div id="mn-btns"></div><div class=note id="mn-msg" style="margin-top:12px"></div></div>' +
+    '<div style="display:grid;gap:14px;align-content:start"><div class=card><h3>JUMP TO AN ITEM</h3><select id="mn-jump" style="width:100%;background:#0b0e12;color:#e6e9ef;border:1px solid #2a3039;border-radius:7px;padding:7px">' + jumpOpts + '</select><div style="margin-top:10px"><button data-m="jump" style="' + btnCss + '">open it</button></div></div>' +
+    '<div class=card><h3>MORE</h3><div class=note style="line-height:1.7">Typing text into items (power-on message, call signs), reading every setting into a backup and restoring it are on the engineering page.<div style="margin-top:10px"><a href="/head" style="color:#6aa6ff">open the engineering page</a></div></div></div></div>';
+  var footEl = document.querySelector('.foot'); footEl.parentNode.insertBefore(mpg, footEl);
+  var mtab = document.createElement('div'); mtab.className = 'tab'; mtab.dataset.t = 'menu'; mtab.textContent = 'Menu';
+  document.querySelector('.tabs').appendChild(mtab); pages.push('menu'); mtab.onclick = function () { show('menu'); };
+  var menuWasOpen = false;
+  function mb(a, t, hot) { return '<button data-m="' + a + '" style="' + btnCss + (hot ? ';background:#2f5fb3;color:#fff' : '') + '">' + t + '</button>'; }
+  function drawMenu(s) {
+    var open = f(s, '2') === '2', b = f(s, 'b'), c = f(s, 'c');
+    if (open && !menuWasOpen) show('menu'); menuWasOpen = open;
+    var st = document.getElementById('mn-state'), pa = document.getElementById('mn-path'), va = document.getElementById('mn-val'), ad = document.getElementById('mn-addr'), bt = document.getElementById('mn-btns');
+    if (!open || b.length < 5) { st.textContent = 'closed'; pa.textContent = 'The menu is closed.'; va.textContent = ''; ad.textContent = ''; bt.innerHTML = mb('open', 'open the menu', true); return; }
+    var lv = b[4], g = b[1], text = c.indexOf('\u0006') >= 0;
+    st.textContent = lv === '3' ? 'editing a value' : (lv === '2' ? 'item' : (lv === '1' ? 'sub-groups' : 'groups'));
+    pa.textContent = crumbs(b).join('  ›  ');
+    ad.textContent = 'menu ' + mkey(b);
+    if (lv === '0') va.textContent = crumbs(b)[0] + ' menu';
+    else if (lv === '1') va.textContent = (crumbs(b)[1] || '');
+    else va.textContent = text ? '(text item: edit it on the engineering page)' : (c.slice(3).trim() || '—');
+    var nav = mb('prev', '◀ previous') + mb('next', 'next ▶');
+    if (lv === '3') bt.innerHTML = nav + mb('store', 'store (OK)', true) + mb('cancel', 'cancel (ESC)') + mb('close', 'close menu');
+    else if (lv === '2') bt.innerHTML = nav + mb('edit', 'change value (OK)', true) + mb('close', 'close menu');
+    else bt.innerHTML = nav + mb('enter', 'enter (OK)', true) + mb('close', 'close menu');
+  }
+  async function menuJump(target) {
+    var m = document.getElementById('mn-msg'), p = target.split('-'), g = p[0];
+    function adr(x) { return f(x, 'b'); }
+    var s = await cur();
+    for (var i = 0; i < 4 && f(s, '2') === '2'; i++) { await post('/key/esc'); s = (await until(function (x) { return f(x, '2') !== '2'; }, 2500)) || await cur(); }
+    await post('/key/menu'); s = await until(function (x) { return f(x, '2') === '2' && f(x, 'b'); }); if (!s) { m.textContent = 'the menu did not open'; return; }
+    async function step() { var before = adr(s); await post('/tune/1'); return (await until(function (x) { return adr(x) !== before; }, 2500)) || await cur(); }
+    var n = 0; while (!(adr(s)[1] === g && adr(s)[4] === '0') && n++ < 8) s = await step();
+    if (adr(s)[1] !== g) { m.textContent = 'group not found'; return; }
+    await post('/key/ok'); s = await until(function (x) { return adr(x) !== ('0' + g + '00000') && adr(x)[4] !== '0'; }); if (!s) { m.textContent = 'stuck at the group'; return; }
+    if (g === '1') {
+      n = 0; while (!(adr(s)[2] === p[1] && adr(s)[4] === '1') && n++ < 12) s = await step();
+      await post('/key/ok'); s = await until(function (x) { return adr(x)[4] === '2'; }); if (!s) { m.textContent = 'stuck at the sub-group'; return; }
+      n = 0; while (adr(s)[3] !== p[2] && n++ < 12) s = await step();
+    } else { n = 0; while (adr(s)[3] !== p[1] && n++ < 30) s = await step(); }
+    m.textContent = '';
+  }
+  mpg.addEventListener('click', async function (e) {
+    var a = e.target.dataset && e.target.dataset.m; if (!a) return;
+    if (a === 'prev') await post('/tune/-1'); else if (a === 'next') await post('/tune/1');
+    else if (a === 'open' || a === 'close') await post('/key/menu');
+    else if (a === 'enter' || a === 'edit' || a === 'store') await post('/key/ok');
+    else if (a === 'cancel') await post('/key/esc');
+    else if (a === 'jump') { e.target.disabled = true; document.getElementById('mn-msg').textContent = 'going there…'; try { await menuJump(document.getElementById('mn-jump').value); } catch (x) { } e.target.disabled = false; }
+  });
+  setInterval(function () { cur().then(function (s) { drawAprs(s); drawScan(s); drawChips(s); drawMenu(s); }).catch(function () { }); }, 700);
 
   // ---- Satellite tab: no data source on the panel link, so it says so instead of showing invented passes ----
   var st = document.getElementById('sat');

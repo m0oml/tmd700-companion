@@ -590,3 +590,5 @@ One band's squelch open (`J` = 1 for A, `K` = 1 for B; confirmed from the panel 
 Levels below about 8 are inaudible with the squelch just open on noise. Squelch mapping (`C0` = A, `C2` = B) was already confirmed by the flags. Left afterwards: volumes 0, squelches 16.
 
 The app remembers the squelch and volume slider positions (browser storage on its fixed loopback port 8710) and re-sends them to the radio about 3 s after the window opens, since the radio never reports these levels.
+
+The designed UI now has a Menu tab: it shows the group > sub-group > item path, the item's value, and what the radio's menu is doing (groups, sub-groups, item, editing); previous/next (knob), enter/change value/store (OK), cancel (ESC), close (MNU) and a jump-to-item list built from the known labels. Opening the radio's menu from anywhere switches to this tab. Text entry and the settings backup stay on the engineering page.
