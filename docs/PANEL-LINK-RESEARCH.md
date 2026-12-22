@@ -592,3 +592,6 @@ Levels below about 8 are inaudible with the squelch just open on noise. Squelch 
 The app remembers the squelch and volume slider positions (browser storage on its fixed loopback port 8710) and re-sends them to the radio about 3 s after the window opens, since the radio never reports these levels.
 
 The designed UI now has a Menu tab: it shows the group > sub-group > item path, the item's value, and what the radio's menu is doing (groups, sub-groups, item, editing); previous/next (knob), enter/change value/store (OK), cancel (ESC), close (MNU) and a jump-to-item list built from the known labels. Opening the radio's menu from anywhere switches to this tab. Text entry and the settings backup stay on the engineering page.
+
+### SSTV and the BCON key (manual, 2026-12-22)
+SSTV on the D700 is only a set of settings for the optional VC-H1 (specialized communications manual, chapter 6): 2-1 MY CALL (8 chars), 2-2 colour, 2-3 MESSAGE (9), 2-4 colour, 2-5 RSV (10), 2-6 colour, 2-7 SUPERIMPOSE (sends the text to the VC-H1), 2-8 TX MODE (the VC-H1's SSTV mode), 2-9 VC SHUTTER (CTCSS remote trigger). The same manual's troubleshooting table names **F (1 s), BCON** as the key that switches the APRS beacon on: the `97` row's BCON key is not yet mapped (candidate: `8A`, untested; it can transmit).
