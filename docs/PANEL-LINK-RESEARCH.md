@@ -581,3 +581,10 @@ The designed UI (`/`, also the app window) had only the header and a row of name
 
 ### Handheld through a dummy load (2026-12-21)
 A handheld keyed with its antenna against the dummy load and coax opened band A's squelch (squelch frame level 10) in short, chattering bursts of 1 to 4 s: `J` = 1 and `L` = `70` (full scale) on each opening, `00` between; no openings in 55 s of no keying. So the signal arrives only weakly, and `L` showed no intermediate values at that level. Not yet measured: the meter and scope scale versus signal strength (needs a steadier or variable signal), and the scope's frequency spacing. Log: `captures/handheld-test-1.log` (local).
+
+### Volume channel mapping (2026-12-22, by ear on the internal speaker)
+One band's squelch open (`J` = 1 for A, `K` = 1 for B; confirmed from the panel flags), the other closed, one volume frame raised for 4 s:
+- `C1` level 6 on band A: nothing heard (too quiet); `C1` level 6 on band B: nothing; `C3` level 6 on band A: nothing.
+- `C1` level 12 on band A: **noise heard**. `C1` level 12 on band B: nothing. So **`C1` is band A's volume**.
+- `C3` level 12 on band A: not reported. `C3` on band B is not tested directly, so **`C3` = band B is by elimination**.
+Levels below about 8 are inaudible with the squelch just open on noise. Squelch mapping (`C0` = A, `C2` = B) was already confirmed by the flags. Left afterwards: volumes 0, squelches 16.

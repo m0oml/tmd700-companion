@@ -18,7 +18,7 @@ GPL-3.0-or-later. **Use a dummy load for anything that can transmit.**
 | Menu: read every item, jump to an item, edit values, type text | done |
 | TNC on/off, APRS station list and detail, messages, position, terminal screens | decoded; list, detail and message screens drawn |
 | Visual scan bars | decoded (level scale unverified) |
-| Volume and squelch (head to body frames) | routes and sliders; which volume channel is which band is unknown |
+| Volume and squelch (head to body frames) | routes and sliders; `C1` volume is band A (confirmed by ear), `C3` is band B by elimination |
 | PTT, mic keys | **not on this link** (the microphone connects to the body) |
 | COM back end (`d700-com`) | read-only status tool; used only as research ground truth |
 

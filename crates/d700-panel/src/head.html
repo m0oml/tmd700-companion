@@ -48,8 +48,8 @@ input[type=number]{width:70px;background:#0b0e12;color:var(--tx);border:1px soli
 <div class="row"><label>Scan</label><button data-k="scan_start">Band scan</button><button data-k="scan_stop">Stop</button></div>
 <div class="row"><label>Squelch A</label><input type="range" id="sqa" min="0" max="31" value="16"><span id="sqav" class="note">16</span>
 <label style="min-width:auto">B</label><input type="range" id="sqb" min="0" max="31" value="16"><span id="sqbv" class="note">16</span></div>
-<div class="row"><label>Volume</label><input type="range" id="vo1" min="0" max="24" value="0"><span id="vo1v" class="note">0</span>
-<label style="min-width:auto">2</label><input type="range" id="vo3" min="0" max="24" value="0"><span id="vo3v" class="note">0</span><span class="note">(capped at 24; which is band A or B is not yet known)</span></div>
+<div class="row"><label>Volume A</label><input type="range" id="vo1" min="0" max="24" value="0"><span id="vo1v" class="note">0</span>
+<label style="min-width:auto">B</label><input type="range" id="vo3" min="0" max="24" value="0"><span id="vo3v" class="note">0</span><span class="note">(capped at 24; first slider = band A (confirmed by ear), second = band B by elimination)</span></div>
 <div class="row"><label>Tuning step</label><button id="stm">smaller</button><button id="stp">larger</button><span class="note">via F, STEP, knob, OK</span></div>
 <div class="row"><label>Lock</label><button id="lockbtn" class="warn">toggle transceiver lock</button><span class="note" id="lockmsg">F then MHz. While locked every other key and the knob are ignored; unlock with the same button.</span></div>
 <div class="row"><label>DIM</label><button id="dimdn">dimmer</button><button id="dimup">brighter</button><span class="note" id="dimmsg">F, OK, knob, OK. The radio shows DIM 1…8 then OFF in the frequency text.</span></div>
