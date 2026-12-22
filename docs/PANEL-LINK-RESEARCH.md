@@ -588,3 +588,5 @@ One band's squelch open (`J` = 1 for A, `K` = 1 for B; confirmed from the panel 
 - `C1` level 12 on band A: **noise heard**. `C1` level 12 on band B: nothing. So **`C1` is band A's volume**.
 - `C3` level 12 on band A: not reported. `C3` on band B is not tested directly, so **`C3` = band B is by elimination**.
 Levels below about 8 are inaudible with the squelch just open on noise. Squelch mapping (`C0` = A, `C2` = B) was already confirmed by the flags. Left afterwards: volumes 0, squelches 16.
+
+The app remembers the squelch and volume slider positions (browser storage on its fixed loopback port 8710) and re-sends them to the radio about 3 s after the window opens, since the radio never reports these levels.

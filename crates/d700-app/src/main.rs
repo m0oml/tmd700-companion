@@ -3,7 +3,7 @@
 //!   d700-app [<panel-adapter-port> | --sim]
 //!
 //! With no argument it uses the first `/dev/serial/by-id/*1a86*` adapter (the 5 V CH340 panel UART).
-//! The panel-link server runs inside this process on a random loopback port; the window shows the designed UI (`/`, with live data); `/head` is the engineering control page.
+//! The panel-link server runs inside this process on loopback port 8710 (a random one if that is busy), so the page's saved settings persist; the window shows the designed UI (`/`, with live data); `/head` is the engineering control page.
 //! Closing the window ends the program and the radio drops to standby. Never use an RS-232 adapter.
 use d700_panel::{web, PanelLink, SerialTransport};
 use std::net::TcpListener;
@@ -35,7 +35,9 @@ fn main() {
         eprintln!("could not wake the radio: {e}");
         std::process::exit(1)
     });
-    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind");
+    let listener = TcpListener::bind(("127.0.0.1", 8710))
+        .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))
+        .expect("bind");
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || web::serve(&handle, listener, port));
     let url = format!("http://127.0.0.1:{port}/");

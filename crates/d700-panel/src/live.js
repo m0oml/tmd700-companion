@@ -186,8 +186,8 @@
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">MODE</span>' + CB('k-vfo', 'VFO') + CB('k-mr', 'MR') + CB('k-call', 'CALL') + CB('k-mhz', 'MHz') + CB('k-ctrl_a', 'control A') + CB('k-ctrl_b', 'control B') + '</div>' +
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">TONE &amp; POWER</span>' + CB('k-tone', 'TONE') + CB('k-rev', 'REV') + CB('k-low', 'power') + CB('k-mute', 'MUTE') + '</div>' +
     '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">KEYS</span>' + CB('k-tx_a', 'TX A') + CB('k-tx_b', 'TX B') + CB('k-scan_start', 'scan') + CB('k-scan_stop', 'stop scan') + CB('k-f', 'F') + CB('k-f_long', 'F (1 s)') + CB('k-pm', 'PM') + CB('k-menu', 'MNU') + CB('k-ok', 'OK') + CB('k-esc', 'ESC') + '</div>' +
-    '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 63, 16) + SL('c-sqb', 'Squelch B', 63, 16) + SL('c-v1', 'Volume A', 24, 0) + SL('c-v3', 'Volume B', 24, 0) +
-    '<span style="font-size:11px;color:#8892a2;max-width:260px">The radio does not report these levels, so the sliders start at fixed values and only set them. Volume A is the channel confirmed for band A (heard on the internal speaker); volume B is band B by elimination.</span></div>';
+    '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 63, 16) + SL('c-sqb', 'Squelch B', 63, 16) + SL('c-v1', 'Volume A', 24, 0) + SL('c-v3', 'Volume B', 24, 0) + '</div>';
+
   tabsEl.insertAdjacentElement('afterend', ctl);
   var css = document.createElement('style');
   css.textContent = 'body{width:100%!important;height:100vh!important;grid-template-rows:74px 40px auto minmax(0,1fr) 26px!important}.page{overflow:auto}.strip{overflow:hidden}';
@@ -220,16 +220,19 @@
     }
   });
   [['c-sqa', '/squelch/a/'], ['c-sqb', '/squelch/b/'], ['c-v1', '/volume/c1/'], ['c-v3', '/volume/c3/']].forEach(function (p) {
-    var e = document.getElementById(p[0]), v = document.getElementById(p[0] + 'v');
+    var e = document.getElementById(p[0]), v = document.getElementById(p[0] + 'v'), key = 'd700.' + p[0];
+    function save() { try { localStorage.setItem(key, e.value); } catch (x) { } }
+    var saved = null; try { saved = localStorage.getItem(key); } catch (x) { }
+    if (saved !== null && saved !== '') { e.value = saved; v.textContent = e.value; setTimeout(function () { post(p[1] + e.value); }, 3000); }
     e.addEventListener('input', function () { v.textContent = e.value; });
-    e.addEventListener('change', function () { post(p[1] + e.value); });
+    e.addEventListener('change', function () { save(); post(p[1] + e.value); });
     var wt = null;
     e.addEventListener('wheel', function (ev) {
       ev.preventDefault();
       var st = ev.shiftKey ? 5 : 1, nv = Math.max(+e.min, Math.min(+e.max, +e.value + (ev.deltaY < 0 ? st : -st)));
       if (nv === +e.value) return;
       e.value = nv; v.textContent = nv;
-      clearTimeout(wt); wt = setTimeout(function () { post(p[1] + e.value); }, 120);
+      clearTimeout(wt); wt = setTimeout(function () { save(); post(p[1] + e.value); }, 120);
     }, { passive: false });
     e.title = 'mouse wheel: ±1 (Shift: ±5)';
   });
