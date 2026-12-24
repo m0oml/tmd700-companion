@@ -100,14 +100,14 @@
     ap.style.gridTemplateRows = 'auto'; ap.style.gridTemplateColumns = '1fr 380px';
     ap.innerHTML = '<div class=card><h3>RADIO SCREEN <em id="ap-mode"></em></h3><pre id="ap-scr" style="min-height:260px;margin:0 0 12px;background:#0c1a22;border:1px solid #2b3a4d;border-radius:8px;padding:12px;font:13px/1.5 ui-monospace,monospace;color:#dbe2ea;white-space:pre-wrap"></pre><div id="ap-keys">' +
       B('tnc', 'TNC on / mode / off') + B('list', 'LIST') + B('msg', 'MSG') + B('pos', 'POS') + B('term', 'TERMINAL') + B('exit', 'exit (F)') + '<br>' +
-      B('up', 'row −') + B('down', 'row +') + B('ok', 'OK / detail') + B('view', 'second view') + B('page', 'page') +
+      B('up', 'row up') + B('down', 'row down') + B('ok', 'OK / detail') + B('view', 'second view') + B('page', 'page') +
       '</div><div class=note style="margin-top:10px">These are the radio’s own APRS screens, read over the panel link. The TNC key cycles off → APRS → packet → off (a few seconds each). Leave a screen with exit (F) before turning the TNC off.</div></div>' +
       '<div style="display:grid;gap:14px;align-content:start"><div class=card><h3>STATUS</h3><div class=kv id="ap-kv" style="grid-template-columns:110px 1fr"></div></div>' +
       '<div class=card><h3>MY BEACON <em>menus 3-1 … 3-P</em></h3><div class=note>Callsign, path, comment, beacon timing and the other APRS menu items are read and edited under Settings backup on the engineering page (/head). The map needs station positions, which the radio shows only as text on its position screen.</div></div></div>';
     ap.addEventListener('click', async function (e) {
       var a = e.target.dataset && e.target.dataset.a; if (!a) return;
       var seq = { tnc: ['f_long', 'mr'], list: ['f_long', 'tone'], msg: ['f_long', 'mute'], pos: ['f_long', 'ok'], term: ['f_long', 'rev'], exit: ['f'], ok: ['ok'], view: ['low'], page: ['vfo'] }[a];
-      if (a === 'up') await post('/tune/-1'); else if (a === 'down') await post('/tune/1');
+      if (a === 'up') await post('/tune/1'); else if (a === 'down') await post('/tune/-1');
       else if (seq) for (var i = 0; i < seq.length; i++) { await post('/key/' + seq[i]); await sleep(i ? 300 : 700); }
     });
   }
@@ -122,7 +122,20 @@
   function drawAprs(s) {
     var scr = document.getElementById('ap-scr'); if (!scr) return;
     document.getElementById('ap-mode').textContent = MODES[f(s, '2')] || ('screen ' + f(s, '2'));
-    scr.textContent = scrText(s);
+    var m = f(s, '2'), L = s.lines || {};
+    if (m === '3' && L.o) {
+      var cur = parseInt((f(s, 'o') || '')[0], 10) || 1, o = L.o;
+      scr.innerHTML = Object.keys(o).sort().map(function (k) {
+        var t = o[k].replace(/_+$/, '').trimEnd();
+        return '<div style="padding:0 6px;border-radius:4px;' + (+k === cur ? 'background:#2b4a6d;color:#fff' : '') + '">' + esc(t) + '</div>';
+      }).join('');
+    } else if (m === 'N' && L['`']) {
+      var d = L['`'], g = function (k) { return esc((d[k] || '').replace(/\u00df/g, '\u00b0').replace(/_+$/, '').trim()); };
+      var ex = g('C'), extraLabel = /^from:/.test(ex) ? 'Object from' : /^pw/.test(ex) ? 'PHG (power, height, gain)' : /^cse/.test(ex) ? 'Course and speed' : 'Extra';
+      if (/^from:/.test(ex)) ex = ex.slice(5);
+      var rowsD = [['Station', g('1')], ['Type', g('B')], ['Heard', g('2')], ['Packet', g('0')], ['Grid', g('4')], ['Distance', g('5')], ['Latitude', g('7')], ['Longitude', g('8')], [extraLabel, ex], ['Comment', g('9')], ['Raw field 3', g('3')]];
+      scr.innerHTML = '<div style="display:grid;grid-template-columns:150px 1fr;gap:3px 12px">' + rowsD.map(function (r) { return '<span style="color:#8892a2">' + r[0] + '</span><b style="font-weight:600;overflow-wrap:anywhere">' + (r[1] || '—') + '</b>'; }).join('') + '</div>';
+    } else scr.textContent = scrText(s);
     var tnc = f(s, 'Z') === '1' ? (f(s, '3') === '2' ? 'packet mode' : 'APRS mode') : 'off';
     document.getElementById('ap-kv').innerHTML = '<span>TNC</span><b>' + tnc + '</b><span>Screen</span><b>' + esc(MODES[f(s, '2')] || f(s, '2')) + '</b><span>Pending key</span><b>' + ({ '0': '—', '1': 'F', '2': 'F held', '8': 'PM' }[f(s, '4')] || esc(f(s, '4'))) + '</b>';
   }

@@ -324,6 +324,28 @@ pub struct PanelState {
     pub pings: u32,
 }
 
+/// One APRS station as the radio's detail screen shows it. Strings are as displayed (trimmed).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StationDetail {
+    /// Position in the radio's packet list (field `0`).
+    pub index: Option<u32>,
+    pub callsign: String,
+    /// Time last heard, `hh:mm` (field `2`).
+    pub heard: String,
+    /// Field `3`: not understood (looks like a flag digit plus an APRS symbol table and code).
+    pub raw3: String,
+    pub grid: String,
+    /// Distance from the radio's own position; `----km` when the radio has no position set.
+    pub distance: String,
+    pub latitude: String,
+    pub longitude: String,
+    pub comment: String,
+    /// FIXED, MOVING, Mic-E, WEATHER, OBJECT, STATUS, TM-D700, TH-D7, COMPRESS, GOOD/RMC.
+    pub kind: String,
+    /// Field `C`: PHG for fixed stations, course and speed for moving ones, `from:<call>` for objects.
+    pub extra: String,
+}
+
 impl PanelState {
     /// Decode one raw frame (CR removed), remember its raw payload and fold it in.
     /// Returns `true` if a heartbeat answer is due.
@@ -419,6 +441,41 @@ impl PanelState {
     /// `DL 0` command sets the same bit).
     pub fn single_band(&self) -> Option<bool> {
         Some(self.field_bits('=')? & 4 != 0)
+    }
+
+    /// The highlighted row (1 to 5) of the APRS station list, from the first digit after the `o`. Every
+    /// list row frame is `o<cursor><row><text>`, and moving the cursor sends a bare `o<cursor>` first, then
+    /// the whole list again (tested 2026-12-24: knob `-1` moved the cursor from row 1 down to 2, 3, 4).
+    pub fn aprs_cursor(&self) -> Option<u8> {
+        self.fields.get(&'o')?.chars().next()?.to_digit(10).filter(|d| (1..=5).contains(d)).map(|d| d as u8)
+    }
+
+    /// The APRS station detail screen (field `2` = `N`), from the backtick frames `` `<field><text> ``.
+    /// Field meanings were taken from a decoded capture by another project and checked here against the
+    /// radio's own screen text for FIXED, OBJECT and GOOD/RMC stations. `None` before the first frame.
+    pub fn station_detail(&self) -> Option<StationDetail> {
+        let l = self.lines.get(&'`')?;
+        let g = |k: char| {
+            l.get(&k)
+                .map(|t| t.replace('\u{df}', "\u{b0}").trim_matches(|c: char| c == ' ' || c == '\0').to_string())
+                .unwrap_or_default()
+        };
+        if l.get(&'1').is_none() {
+            return None;
+        }
+        Some(StationDetail {
+            index: g('0').parse().ok(),
+            callsign: g('1'),
+            heard: g('2'),
+            raw3: g('3'),
+            grid: g('4'),
+            distance: g('5'),
+            latitude: g('7'),
+            longitude: g('8'),
+            comment: g('9'),
+            kind: g('B'),
+            extra: g('C'),
+        })
     }
 
     /// A stored field's payload read as one hexadecimal number, for the bitfield-like fields.
@@ -719,6 +776,31 @@ mod tests {
         st.apply_bytes(b"J2");
         assert!(st.transmitting(Band::A));
         assert!(!st.transmitting(Band::B));
+    }
+
+    #[test]
+    fn aprs_cursor_and_station_detail() {
+        let mut st = PanelState::default();
+        assert_eq!(st.aprs_cursor(), None);
+        st.apply_bytes(b"o11 1:G3VXX\0\0\0\0 22:33 FIXED   ");
+        assert_eq!(st.aprs_cursor(), Some(1));
+        st.apply_bytes(b"o3"); // bare cursor move
+        assert_eq!(st.aprs_cursor(), Some(3));
+        assert_eq!(st.station_detail(), None);
+        // Detail frames captured from the radio (a GOOD/RMC station, no own position set)
+        for f in [
+            &b"`0 4"[..], b"`D0", b"`1G1SPQ\0\0\0\0", b"`222:32", b"`31C03", b"`4IO90AR", b"`5----km", b"`60",
+            b"`7N 50.44.01'\0\0", b"`8W001.56.23'\0\0", b"`9,280611,,,A*68    ", b"`A---", b"`BGOOD/RMC",
+            b"`Ccse000. s000k      ",
+        ] {
+            st.apply_bytes(f);
+        }
+        st.apply_bytes(b"`7N 50\xdf44.01'\0\0");
+        let d = st.station_detail().unwrap();
+        assert_eq!(d.index, Some(4));
+        assert_eq!((d.callsign.as_str(), d.heard.as_str(), d.grid.as_str()), ("G1SPQ", "22:32", "IO90AR"));
+        assert_eq!(d.latitude, "N 50\u{b0}44.01'");
+        assert_eq!((d.kind.as_str(), d.extra.as_str(), d.distance.as_str()), ("GOOD/RMC", "cse000. s000k", "----km"));
     }
 
     #[test]

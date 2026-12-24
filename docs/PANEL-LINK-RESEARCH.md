@@ -620,3 +620,14 @@ Corrections this makes to our earlier notes:
 - Key `Key::TxBandA/B` became `Key::SingleBandA/B`; the web names are `single_a` and `single_b`. `Key::ReverseLong` (`99`) was added as `rev_long`; send `rev` first.
 
 Claims in their notes not yet tested here: `0xA7` (F held at power-on enters a demo mode, tag `e`), `0x9C` (OK held scrolls the APRS detail view), the popup tags `V`/`W` ("OPENING TNC"), `T` (incoming APRS station), `e`, and their APRS detail (`` ` ``) and list (`o`) frames.
+
+### APRS list and detail frames (tested 2026-12-24)
+
+Checked against the radio (TNC on, 35 stations in the packet list), with every raw frame logged (`captures/kw-aprs-frames2-*.log`, local only).
+
+- **List frame `o<cursor><row><text>`**: the first digit is the highlighted row (1 to 5), the second is the row on screen. Our old code called it a page digit; it was always 1 only because the cursor had never been moved.
+- **Cursor moves**: tuning knob `8F 46 46` (-1) moves the cursor *down* one row (1 to 2 to 3 to 4). The radio sends a bare `o<cursor>` first (`o2`), about 200 ms later the full list again with the new cursor digit. `8F 30 31` (+1) at the top row changes nothing. The knob frame must be the two ASCII hex digits; a raw `01` or `FF` byte is not understood (my first run sent raw bytes and its cursor results were discarded).
+- **OK (`8C`) on the list** opens the detail screen (field `2` = `N`) for the highlighted station. The knob inside the detail screen moves to the neighbouring station (entry 4 to entry 3) and redraws. `87` goes back to the list, `87` again to the TNC main screen.
+- **Detail frames `` `<field><text> ``** (the field map from the KWControlHead notes, all checked against the radio's own screen): `0` packet number in the list, `D` always 0 here, `1` callsign, `2` time heard, `3` not understood (`1C03`, `0E`, `1/r` seen: looks like a flag digit plus APRS symbol table and code), `4` grid square, `5` distance (`----km` while the radio has no own position), `6` always 0, `7` latitude and `8` longitude (`N 50\xdf51.26'`, byte `DF` = degree sign), `9` comment, `A` not understood (`---`), `B` station type (FIXED, OBJECT, GOOD/RMC seen), `C` extra: PHG (`pw09W h0195M ant3dB omni`) for fixed stations, `cse000. s000k` (course and speed) for NMEA/moving ones, `from:<call>` for objects.
+- Code: `PanelState::aprs_cursor()` and `PanelState::station_detail()` (with a test built from these frames). The APRS tab now shows the list with the cursor row highlighted and the detail as a labelled table. Its "row" buttons were the wrong way round (the old `row -` moved the cursor down) and are now "row up" and "row down".
+- Not tested: `9C` (OK held) in the detail view, the `T`/`V` popups for an incoming packet (need live traffic; none arrived), and the second list view.
