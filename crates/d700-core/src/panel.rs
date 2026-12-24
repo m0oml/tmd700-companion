@@ -187,10 +187,15 @@ pub enum Key {
     ControlA,
     /// `0x8E`: selects band B as the control band.
     ControlB,
-    /// `0x9D`: left [BAND SEL], selects band A as the TX ("PTT") band.
-    TxBandA,
-    /// `0x9E`: right [BAND SEL], selects band B as the TX band.
-    TxBandB,
+    /// `0x9D`: [VOL A] held: toggles the single-band display (bit 2 of field `=`). It is not a transmit
+    /// key (tested 2026-12-24: `=` 3 -> 7 -> 3, band A never transmitted; confirmed by the KWControlHead
+    /// capture notes). The real head sends it after the knob has been held for about 1 s.
+    SingleBandA,
+    /// `0x9E`: [VOL B] held: the same toggle from band B's knob.
+    SingleBandB,
+    /// `0x99`: [REV] held (ASC, automatic simplex checker). Only works after `0x89` has been sent first, as
+    /// the real head does on key-down: `89` then `99` gave field `F` = 2 (tested 2026-12-24).
+    ReverseLong,
     /// `0x83`: probably VFO (guess: on band B it showed the VFO frequency 439.450 and set field `A` to 1).
     Vfo,
     /// `0x84`: probably MR (guess: on band B it recalled a stored 430.000 memory and set `A` to 0).
@@ -234,8 +239,9 @@ impl Key {
             Key::Low => 0x8A,
             Key::ControlA => 0x8D,
             Key::ControlB => 0x8E,
-            Key::TxBandA => 0x9D,
-            Key::TxBandB => 0x9E,
+            Key::SingleBandA => 0x9D,
+            Key::SingleBandB => 0x9E,
+            Key::ReverseLong => 0x99,
             Key::Function => 0x87,
             Key::Mhz => 0x86,
             Key::Mute => 0x8B,
@@ -397,23 +403,22 @@ impl PanelState {
         )
     }
 
-    /// Control band, from field `=` (value 3 = band B, 0 = band A; seen as 0, 3, 4, 7). Likely:
-    /// CALL and the other keys act on this band, which was tested with keys 8D/8E and CALL.
+    /// Control band (the band the other keys act on), from bit 1 of field `=`: set = band B.
+    /// Verified 2026-12-24 with the COM `BC` command: `=` 0, 1, 3 read `BC 0,0`, `0,1`, `1,1`.
     pub fn control_band(&self) -> Option<Band> {
-        match self.field_bits('=')? & 3 {
-            0 => Some(Band::A),
-            3 => Some(Band::B),
-            _ => None,
-        }
+        Some(if self.field_bits('=')? & 2 != 0 { Band::B } else { Band::A })
     }
 
-    /// TX ("PTT") band, from bit value 4 of field `=` (set = band B). Likely: set by keys 9D/9E.
+    /// TX ("PTT") band, from bit 0 of field `=`: set = band B (same `BC` check as above; `BC x,y` has
+    /// y = 1 when band B transmits). Keys `8D`/`8E` move both bits, `8C` moves only the control bit.
     pub fn tx_band(&self) -> Option<Band> {
-        Some(if self.field_bits('=')? & 4 != 0 {
-            Band::B
-        } else {
-            Band::A
-        })
+        Some(if self.field_bits('=')? & 1 != 0 { Band::B } else { Band::A })
+    }
+
+    /// Single-band display, from bit 2 of field `=` (toggled by the held volume keys `9D`/`9E`; the COM
+    /// `DL 0` command sets the same bit).
+    pub fn single_band(&self) -> Option<bool> {
+        Some(self.field_bits('=')? & 4 != 0)
     }
 
     /// A stored field's payload read as one hexadecimal number, for the bitfield-like fields.
@@ -623,26 +628,30 @@ mod tests {
 
     #[test]
     fn control_and_tx_band_come_from_the_equals_field() {
-        // Sequence observed on the radio: 7 -(8D)-> 4 -(8E)-> 7 -(9D)-> 3 -(9E)-> 7, and 4 -(9D)-> 0.
+        // Bits: 1 = PTT on B, 2 = control on B, 4 = single-band display. Sequence seen on the radio with
+        // the COM `BC` readings: 0 (BC 0,0) -8E-> 3 (1,1) -8C-> 1 (0,1); 3 -9D-> 7 -9D-> 3.
         let mut st = PanelState::default();
         let cases = [
-            (b"=7", Band::B, Band::B),
-            (b"=4", Band::A, Band::B),
-            (b"=3", Band::B, Band::A),
-            (b"=0", Band::A, Band::A),
+            (b"=0", Band::A, Band::A, false),
+            (b"=1", Band::A, Band::B, false),
+            (b"=2", Band::B, Band::A, false),
+            (b"=3", Band::B, Band::B, false),
+            (b"=4", Band::A, Band::A, true),
+            (b"=7", Band::B, Band::B, true),
         ];
-        for (frame, ctrl, tx) in cases {
+        for (frame, ctrl, tx, single) in cases {
             st.apply_bytes(frame);
             assert_eq!(st.control_band(), Some(ctrl), "{frame:?}");
             assert_eq!(st.tx_band(), Some(tx), "{frame:?}");
+            assert_eq!(st.single_band(), Some(single), "{frame:?}");
         }
         assert_eq!(PanelState::default().control_band(), None);
         assert_eq!(
             (
                 Key::ControlA.code(),
                 Key::ControlB.code(),
-                Key::TxBandA.code(),
-                Key::TxBandB.code()
+                Key::SingleBandA.code(),
+                Key::SingleBandB.code()
             ),
             (0x8D, 0x8E, 0x9D, 0x9E)
         );

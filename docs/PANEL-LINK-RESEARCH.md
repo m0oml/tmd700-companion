@@ -245,6 +245,8 @@ Trace: fresh wake, one key at a time, full state printed (band texts, frequencie
 - `d700-core::panel::Key` gains `Vfo` (0x83) and `Mr` (0x84), documented as guesses. They are not wired into the live page's buttons.
 
 ### Control band and TX band solved (2026-12-20)
+> **Superseded 2026-12-24: the bit assignments in this section are wrong. See "KWControlHead cross-check" at the end of this file.**
+
 Field `=` is a bitfield. The manual separates the **control band** (the band the front-panel keys act on, chosen with [CTRL], shown as "Ctrl") from the **TX band** (chosen with the left/right [BAND SEL], shown as "PTT"). Tested by pressing keys and then CALL (`85`) and seeing which band's text toggled:
 
 | `=` value | CALL acted on | Meaning |
@@ -595,3 +597,26 @@ The designed UI now has a Menu tab: it shows the group > sub-group > item path, 
 
 ### SSTV and the BCON key (manual, 2026-12-22)
 SSTV on the D700 is only a set of settings for the optional VC-H1 (specialized communications manual, chapter 6): 2-1 MY CALL (8 chars), 2-2 colour, 2-3 MESSAGE (9), 2-4 colour, 2-5 RSV (10), 2-6 colour, 2-7 SUPERIMPOSE (sends the text to the VC-H1), 2-8 TX MODE (the VC-H1's SSTV mode), 2-9 VC SHUTTER (CTCSS remote trigger). The same manual's troubleshooting table names **F (1 s), BCON** as the key that switches the APRS beacon on: the `97` row's BCON key is not yet mapped (candidate: `8A`, untested; it can transmit).
+
+
+## KWControlHead cross-check (2026-12-24)
+
+KE4PJW published reverse-engineering notes and a decoded capture of the same head-to-body link made with an inline tap on a working head (https://github.com/ke4pjw/KWControlHead, no licence file; their files are kept only in the git-ignored `captures/kwcontrolhead/` and are not redistributed here). Their claims were treated as hypotheses and tested on this radio before anything was changed.
+
+| Claim | Test here | Result |
+|---|---|---|
+| `9D`/`9E` are the volume knobs held, which toggle the single-band display, not a TX key | `9D` from `=3`: `=` 3 -> 7, `J` stayed 0. Again: 7 -> 3 | confirmed |
+| `8D`/`8E` select the band for control and PTT together | `=` 3 -8D-> 0 -8E-> 3 | confirmed |
+| `8C` is CTRL: moves only the control band | `=` 3 -8C-> 1, then `=` 1 | confirmed |
+| `=` bits: 1 = PTT on B, 2 = control on B, 4 = single-band display | COM `BC` read in six states: `=0` `BC 0,0`; `=3` `BC 1,1`; `=1` `BC 0,1` | confirmed independently |
+| `99` (REV held) starts ASC | `99` alone: no change. `89` then `99`: field `F` 1 -> 2; `89` again: `F` 0 | confirmed, but only after `89` |
+| `92` is MNU held | `82` then `92`: no change in field `2`, `b`, `c`, `V` or `W` | not confirmed, no visible effect |
+| the head sends `B0` after each key | `B0` alone and after `83`: no change | not needed by the radio |
+
+Corrections this makes to our earlier notes:
+- `=` bit 0 (value 1) is the TX band (set = B), bit 1 (value 2) is the control band (set = B), bit 2 (value 4) is the single-band display. The older table above had bit 4 as "TX band" and treated `9D`/`9E` as band selectors. They are volume knob long-presses. `PanelState::tx_band()`, `control_band()` and the new `single_band()` follow the bits above; `=1` and `=2` are now decoded instead of returning unknown.
+- The COM `BC x,y` command reports the same state (y = 1 when band B transmits, x = 1 when band B is the control band).
+- Whether the radio really transmits on the band `=` bit 0 names has not been keyed on air; the `BC` command and the manual agree with it.
+- Key `Key::TxBandA/B` became `Key::SingleBandA/B`; the web names are `single_a` and `single_b`. `Key::ReverseLong` (`99`) was added as `rev_long`; send `rev` first.
+
+Claims in their notes not yet tested here: `0xA7` (F held at power-on enters a demo mode, tag `e`), `0x9C` (OK held scrolls the APRS detail view), the popup tags `V`/`W` ("OPENING TNC"), `T` (incoming APRS station), `e`, and their APRS detail (`` ` ``) and list (`o`) frames.

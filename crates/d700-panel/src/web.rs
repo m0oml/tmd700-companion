@@ -172,8 +172,9 @@ pub fn route(
                 "scan_stop" => Key::ScanStop,
                 "ctrl_a" => Key::ControlA,
                 "ctrl_b" => Key::ControlB,
-                "tx_a" => Key::TxBandA,
-                "tx_b" => Key::TxBandB,
+                "single_a" => Key::SingleBandA,
+                "single_b" => Key::SingleBandB,
+                "rev_long" => Key::ReverseLong,
                 "esc" => Key::Escape,
                 _ => return text(404, "unknown key"),
             };
