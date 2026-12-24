@@ -650,4 +650,17 @@ Every remaining point where their notes differed from ours, tested on the radio 
 | Squelch range | the head's knob reports 0 to 31 | **Our slider went to 63 and that is a bug.** Band A, three runs each: `0x00` open; `0x08`, `0x10`, `0x1F`, `0x20` closed; `0x21` up to `0x3F` open again (invalid levels open it). The frame builder now clamps to 31 (`SQUELCH_MAX`) and the slider maximum is 31. |
 | Volume range | VOL 0 to 63 | consistent; we keep our own cap of 24 |
 
-Side effects seen while testing: `8A` is the LOW (power) key, it changed band A's power until I cycled it back to High. Between the 12:13 and 12:28 wakes the radio's saved settings changed without a key from these tests (power-on message, tone mode on A, `5` and `7`, band B back to 433.500, tone numbers 14 in both `BUF` lines): probably a configuration written to the radio from somewhere else; not investigated.
+Side effects seen while testing: `8A` is the LOW (power) key, it changed band A's power until I cycled it back to High.
+
+### PM off: what changed the radio's settings (2026-12-24)
+
+Between two wakes the radio's saved setup changed: power-on text frame `d`, DIM `;`, `j`, mute `5`, `7`, tone mode `@`, band B 433.500 instead of 430.000, the tone numbers in `BUF`. No configuration was loaded from anywhere. The cause was my own `4`-tag test: `81` (PM) followed by `87` (F). Inside the PM selector F means **PM off**.
+
+- The radio runs either in a PM (programmable memory) or in its plain settings, and it **boots into whichever was active**, also after standby. Here PM 5 was active (`81` then `8C` recalls it).
+- Boot state with PM 5: `;3`, `j1`, `d` = `HELLO !!`, `5` = `50`, `7` = `50`, `@1`, band B 430.000, BUF tone numbers `09`/`09`.
+- After `81` then `87`: `;2`, `j0`, `d` = a text of the plain settings, `5` = `52` (mute on), `7` = `00`, `@0`, band B 433.500 (that frequency belongs to the plain settings; the 430.000 I had written was stored in the PM).
+- Reproduced exactly with only `81` and `87`; restored with `81` and `8C`, then checked after a real standby.
+- The COM command `MES` (power-on message) read `HELLO !!` the whole time, so the callsign-like `d` text is not the menu 1-1-1 value. It belongs to the plain settings.
+- The radio answers PM off with a burst of binary data that our frame decoder cannot read: field values turn to garbage for a few seconds (the same happened on PM 3 and PM 4 recalls). Wait about 30 s, then re-wake.
+- Warning for the app: the PM button followed by F switches PM mode off, as on the real head. It is not blocked.
+- PM 1 to 5 contents seen (`81` then `88`..`8C`): PM 3 holds band B 144.000 and tone on; PM 5 is the usual setup. PM 1 and PM 2 came back identical, one of the two recalls probably did not register. Their `4` tag notes say F in the selector is "PM off if a PM is active", which matches.
