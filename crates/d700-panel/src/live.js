@@ -271,7 +271,7 @@
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">MODE</span>' + CB('k-vfo', 'VFO') + CB('k-mr', 'MR') + CB('k-call', 'CALL') + CB('k-mhz', 'MHz') + CB('k-ctrl_a', 'control A') + CB('k-ctrl_b', 'control B') + '</div>' +
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">TONE &amp; POWER</span>' + CB('k-tone', 'TONE') + CB('k-rev', 'REV') + CB('k-low', 'power') + CB('k-mute', 'MUTE') + '</div>' +
     '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">KEYS</span>' + CB('k-single_a', 'single band A') + CB('k-single_b', 'single band B') + CB('k-scan_start', 'scan') + CB('k-scan_stop', 'stop scan') + CB('k-f', 'F') + CB('k-f_long', 'F (1 s)') + CB('k-pm', 'PM') + CB('k-menu', 'MNU') + CB('k-ok', 'OK') + CB('k-esc', 'ESC') + '</div>' +
-    '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 63, 16) + SL('c-sqb', 'Squelch B', 63, 16) + SL('c-v1', 'Volume A', 24, 0) + SL('c-v3', 'Volume B', 24, 0) + '</div>';
+    '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 31, 16) + SL('c-sqb', 'Squelch B', 31, 16) + SL('c-v1', 'Volume A', 24, 0) + SL('c-v3', 'Volume B', 24, 0) + '</div>';
 
   tabsEl.insertAdjacentElement('afterend', ctl);
   var css = document.createElement('style');

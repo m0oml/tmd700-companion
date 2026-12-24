@@ -631,3 +631,23 @@ Checked against the radio (TNC on, 35 stations in the packet list), with every r
 - **Detail frames `` `<field><text> ``** (the field map from the KWControlHead notes, all checked against the radio's own screen): `0` packet number in the list, `D` always 0 here, `1` callsign, `2` time heard, `3` not understood (`1C03`, `0E`, `1/r` seen: looks like a flag digit plus APRS symbol table and code), `4` grid square, `5` distance (`----km` while the radio has no own position), `6` always 0, `7` latitude and `8` longitude (`N 50\xdf51.26'`, byte `DF` = degree sign), `9` comment, `A` not understood (`---`), `B` station type (FIXED, OBJECT, GOOD/RMC seen), `C` extra: PHG (`pw09W h0195M ant3dB omni`) for fixed stations, `cse000. s000k` (course and speed) for NMEA/moving ones, `from:<call>` for objects.
 - Code: `PanelState::aprs_cursor()` and `PanelState::station_detail()` (with a test built from these frames). The APRS tab now shows the list with the cursor row highlighted and the detail as a labelled table. Its "row" buttons were the wrong way round (the old `row -` moved the cursor down) and are now "row up" and "row down".
 - Not tested: `9C` (OK held) in the detail view, the `T`/`V` popups for an incoming packet (need live traffic; none arrived), and the second list view.
+
+### KWControlHead cross-check, second round (2026-12-24)
+
+Every remaining point where their notes differed from ours, tested on the radio (raw frames in `captures/kw-*.log`, local only).
+
+| Point | Their claim | Result |
+|---|---|---|
+| Tag `Z` | `Z0` = single-band display, `Z1` = dual-band; the TNC on band A is suspended | **Both views are partly right.** `Z` is "TNC running". Single-band with band B (`=7`) and the TNC on: `Z` 1 -> 0 and the screen leaves the TNC page; turning it off again: `Z` back to 1. Single-band A (`=4`) never touched `Z`, nor did single-band with the TNC off. Just after a wake `Z` can read 0 for a few seconds while the TNC starts (`6` = `021`, `[` = `1`), then `Z1`, `6001`, `[0`. |
+| Tag `4` | display mode: `41` F, `45` step select, `46` tone select, `48` PM, `49` locked, `4E` locked plus F | **Confirmed**, ours was a partial reading. Seen: F -> `1`; F then LOW (STEP) -> `5` with `N` = `12.5`; F then TONE (T.SEL) -> `6` with `N` = tone Hz; PM (`81`) -> `8`; locked -> `9`; locked then F -> `E`. A second F cancels, `83` cancels PM. |
+| Transceiver lock | F then MHz | **Confirmed** on the radio (4 = `9`, then `E` after F, then F and MHz unlocked, `4` = `0`). Two F presses in a row cancel the F, so the unlock needs exactly one F then MHz. |
+| `9D` and `9E` | one shows single-band for band A, the other band B | Not distinguishable on the link: both toggle bit 2 of `=` (control A: `0` -> `4` for either key; control B: `3` -> `7`). The first press after the TNC page opens can be ignored. |
+| `9C` (OK held) scrolls the APRS detail | no frames at all came back, twice, in the detail view | **not reproduced** |
+| `A7` | demo mode, body replies `e1` | **Confirmed**, and it is a toggle: `A7` -> `e1`, and `e` stays 1 across a re-wake and a standby; a second `A7` -> `e0`. Keys still work in demo mode. |
+| `0x13` | appears in their capture without a power-down | In their log it is the first byte of a boot-time frame (`13 11 C0 0B`) and the radio keeps running. Our bare `13` + CR is still the power-off; not re-sent. |
+| Popup tags `V`, `6`, `m` | `V12 OPENING TNC`, `6001`, `m00` when the TNC opens | **Confirmed** (same frames in our logs). `T` (incoming packet) could not be tested: the dummy load receives no APRS traffic. |
+| Tag `[` | `0` = 1200 baud, `4` = 9600 | consistent (`[0` with menu 3-J at 1200 bps); the baud change itself was not tried, their notes say it destabilised their radio |
+| Squelch range | the head's knob reports 0 to 31 | **Our slider went to 63 and that is a bug.** Band A, three runs each: `0x00` open; `0x08`, `0x10`, `0x1F`, `0x20` closed; `0x21` up to `0x3F` open again (invalid levels open it). The frame builder now clamps to 31 (`SQUELCH_MAX`) and the slider maximum is 31. |
+| Volume range | VOL 0 to 63 | consistent; we keep our own cap of 24 |
+
+Side effects seen while testing: `8A` is the LOW (power) key, it changed band A's power until I cycled it back to High. Between the 12:13 and 12:28 wakes the radio's saved settings changed without a key from these tests (power-on message, tone mode on A, `5` and `7`, band B back to 433.500, tone numbers 14 in both `BUF` lines): probably a configuration written to the radio from somewhere else; not investigated.

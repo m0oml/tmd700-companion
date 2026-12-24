@@ -187,7 +187,7 @@ pub fn route(
             if x_d700 != "1" {
                 return text(403, "missing X-D700 header");
             }
-            // /squelch/<a|b>/<0..63>  and  /volume/<c1|c3>/<0..63> (the link caps volume).
+            // /squelch/<a|b>/<0..63>  and  /volume/<c1|c3>/<0..63> (the link caps squelch at 31 and volume at 24).
             let mut parts = p.trim_start_matches('/').split('/');
             let kind = parts.next().unwrap_or("");
             let which = parts.next().unwrap_or("");

@@ -263,15 +263,20 @@ impl Key {
     }
 }
 
-/// Squelch level frame. `C0` = band A, `C2` = band B (likely, from a listening test).
-/// `level` is two hex digits on the wire. 0x00 opens the squelch; 0x10 closed it in the test.
+/// Highest squelch level sent. The head's knob reports 0 to 31. Tested 2026-12-24 on band A against
+/// the dummy load's noise (`J` flag, three runs each): 0x00 open; 0x08, 0x10, 0x1F and 0x20 closed;
+/// 0x21 and anything above, up to 0x3F, **open the squelch again** (the radio treats them as invalid).
+pub const SQUELCH_MAX: u8 = 0x1F;
+
+/// Squelch level frame. `C0` = band A, `C2` = band B (confirmed by the busy flags `J` and `K`).
+/// `level` is two hex digits on the wire, clamped to [`SQUELCH_MAX`]. 0x00 opens the squelch.
 pub fn squelch_frame(band: Band, level: u8) -> Vec<u8> {
     let lead = match band {
         Band::A => 0xC0,
         Band::B => 0xC2,
     };
     let mut f = vec![lead];
-    f.extend(format!("{:02X}", level.min(0x3F)).bytes());
+    f.extend(format!("{:02X}", level.min(SQUELCH_MAX)).bytes());
     f.push(CR);
     f
 }
@@ -746,6 +751,7 @@ mod tests {
         assert_eq!(Key::Call.frame(), [0x85, 0x0D]);
         assert_eq!(squelch_frame(Band::A, 0x00), b"\xC000\r");
         assert_eq!(squelch_frame(Band::B, 0x10), b"\xC210\r");
+        assert_eq!(squelch_frame(Band::A, 0x3F), b"\xC01F\r"); // above 0x20 would open the squelch
         assert_eq!(volume_frame(VolumeChannel::C1, 0x08), b"\xC108\r");
         assert_eq!(volume_frame(VolumeChannel::C3, 0xFF), b"\xC33F\r"); // capped at 0x3F
         assert_eq!(POWER_ON, [0x80, 0x31, 0x0D]);
