@@ -664,3 +664,11 @@ Between two wakes the radio's saved setup changed: power-on text frame `d`, DIM 
 - The radio answers PM off with a burst of binary data that our frame decoder cannot read: field values turn to garbage for a few seconds (the same happened on PM 3 and PM 4 recalls). Wait about 30 s, then re-wake.
 - Warning for the app: the PM button followed by F switches PM mode off, as on the real head. It is not blocked.
 - PM 1 to 5 contents seen (`81` then `88`..`8C`): PM 3 holds band B 144.000 and tone on; PM 5 is the usual setup. PM 1 and PM 2 came back identical, one of the two recalls probably did not register. Their `4` tag notes say F in the selector is "PM off if a PM is active", which matches.
+
+### Held-key sweep, BCON, `92`, unknown tags (2026-12-25)
+- **Tags `7`, `X`, `Y`, `k`** did not change through idle, power changes (High/Medium/Low), TX into the load, menu, MR/CALL/VFO, volume, squelch, mute, TONE or REV. `7` differs between PM 5 (`50`) and the plain settings (`00`), so it is a stored setting, not a live reading. None of them is a voltage; no voltage is available on the panel link or in the COM command set.
+- **TONE cycles four states** (tone, CTCSS, DCS, off); BUF's tone flags show it.
+- **BCON = `97` then `8A`** (manual: F (1 s) row, third key, same as the LOW position). With the TNC off and on the radio accepted the key (a `40` and `P0` refresh only) but COM `BCN` stayed 0 and nothing transmitted. Probably refused while MY CALL is `NOCALL`; not tested with a callsign set.
+- **`92` (MNU held)** had no effect from the normal screen, after F, or inside the menu.
+- **`98`, `9A`, `9B`, `91`** (TONE, LOW, MUTE, PM held) had no effect. The manual lists no held function for these keys. One run lost the link after `9A` (the radio went quiet and later sent a binary burst), but `9A` alone, repeated with a fresh wake, did nothing, so that was a link drop, not the key.
+- Skipped on purpose: `F` then held keys (M.IN, C.IN write memories), the `0x20` power-on codes (reset combinations), and `0x13`.
