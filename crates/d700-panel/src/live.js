@@ -54,7 +54,7 @@
     if (u === '/key/f' && Date.now() < pmOffArmed) { pmOffArmed = 0; u = '/key/pm_off'; }
     return fetch(u, { method: 'POST', headers: { 'X-D700': '1' } }).then(function (r) {
       return r.text().then(function (t) {
-        if (r.status === 409) { pmOffArmed = Date.now() + 5000; var m = document.getElementById('lv-msg'); if (m) m.textContent = 'PM pending: F will switch PM off. Press F again within 5 s to confirm, or any other key to cancel.'; }
+        if (r.status === 409) { pmOffArmed = Date.now() + 5000; var m = document.getElementById('c-gomsg') || document.getElementById('lv-msg'); if (m) { m.style.color = '#e8a33d'; m.textContent = 'F now = PM OFF. Press F again within 5 s to confirm.'; setTimeout(function () { if (m.textContent.indexOf('PM OFF') > -1) m.textContent = ''; }, 5200); } }
         return t;
       });
     });

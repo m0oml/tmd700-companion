@@ -448,6 +448,14 @@ impl PanelState {
         Some(self.field_bits('=')? & 4 != 0)
     }
 
+    /// The active programmable memory (PM) number 1 to 5, from tag `7` (`10` = PM 1 ... `50` = PM 5), or
+    /// `None` while the radio runs its plain settings (`00`). Tested 2026-12-26 by recalling PM 1, 2 and 5
+    /// and from the 2026-12-24 survey (PM 3 read `30`).
+    pub fn active_pm(&self) -> Option<u8> {
+        let n = self.fields.get(&'7')?.trim().chars().next()?.to_digit(10)?;
+        (1..=5).contains(&n).then_some(n as u8)
+    }
+
     /// The highlighted row (1 to 5) of the APRS station list, from the first digit after the `o`. Every
     /// list row frame is `o<cursor><row><text>`, and moving the cursor sends a bare `o<cursor>` first, then
     /// the whole list again (tested 2026-12-24: knob `-1` moved the cursor from row 1 down to 2, 3, 4).
@@ -686,6 +694,16 @@ mod tests {
             (Some(Power::Low), Some(Power::High))
         );
         assert_eq!(PanelState::default().tone_mode(Band::A), None);
+    }
+
+    #[test]
+    fn tag_7_is_the_active_pm_number() {
+        let mut s = PanelState::default();
+        assert_eq!(s.active_pm(), None);
+        for (frame, want) in [("750", Some(5)), ("710", Some(1)), ("720", Some(2)), ("730", Some(3)), ("700", None)] {
+            s.apply_bytes(frame.as_bytes());
+            assert_eq!(s.active_pm(), want, "{frame}");
+        }
     }
 
     #[test]
