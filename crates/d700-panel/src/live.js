@@ -281,7 +281,7 @@
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">GO TO</span><input id="c-go" value="" placeholder="MHz" size="9" style="background:#0b0e12;color:#e6e9ef;border:1px solid #2a3039;border-radius:7px;padding:6px 8px">' + CB('go', 'go') + '<span id="c-gomsg" style="font-size:12px;color:#8892a2;min-width:120px"></span></div>' +
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">MODE</span>' + CB('k-vfo', 'VFO') + CB('k-mr', 'MR') + CB('k-call', 'CALL') + CB('k-mhz', 'MHz') + CB('k-ctrl_a', 'control A') + CB('k-ctrl_b', 'control B') + '</div>' +
     '<div style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">TONE &amp; POWER</span>' + CB('k-tone', 'TONE') + CB('k-rev', 'REV') + CB('k-low', 'power') + CB('k-mute', 'MUTE') + '</div>' +
-    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">KEYS</span>' + CB('k-single_a', 'single band A') + CB('k-single_b', 'single band B') + CB('k-scan_start', 'scan') + CB('k-scan_stop', 'stop scan') + CB('k-f', 'F') + CB('k-f_long', 'F (1 s)') + CB('k-pm', 'PM') + CB('k-menu', 'MNU') + CB('k-ok', 'OK') + CB('k-esc', 'ESC') + '</div>' +
+    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;letter-spacing:.12em;color:#8892a2">KEYS</span>' + CB('k-single_a', 'single band A') + CB('k-single_b', 'single band B') + CB('k-scan_start', 'scan') + CB('k-scan_stop', 'stop scan') + CB('k-f', 'F') + CB('k-f_long', 'F (1 s)') + CB('k-pm', 'PM') + CB('k-menu', 'MNU') + CB('k-ok', 'OK') + CB('k-esc', 'ESC') + CB('k-bcon', 'BCON (sends a beacon)') + '</div>' +
     '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' + SL('c-sqa', 'Squelch A', 31, 16) + SL('c-sqb', 'Squelch B', 31, 16) + SL('c-v1', 'Volume A', 24, 0) + SL('c-v3', 'Volume B', 24, 0) + '</div>';
 
   tabsEl.insertAdjacentElement('afterend', ctl);
@@ -302,6 +302,7 @@
     var a = e.target.dataset && e.target.dataset.c; if (!a) return;
     if (a[0] === 't') { await post('/tune/' + a.slice(1)); }
     else if (a[0] === 's') { await post('/step/' + a.slice(1)); await sleep(1200); measureStep(); }
+    else if (a === 'k-bcon') { await post('/key/f_long'); await sleep(800); await post('/key/low'); }
     else if (a[0] === 'k') { await post('/key/' + a.slice(2)); }
     else if (a === 'go') {
       var m = document.getElementById('c-gomsg'), want = Math.round(parseFloat(document.getElementById('c-go').value) * 1e6);
