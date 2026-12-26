@@ -144,7 +144,7 @@
       var d = L['`'], g = function (k) { return esc((d[k] || '').replace(/\u00df/g, '\u00b0').replace(/_+$/, '').trim()); };
       var ex = g('C'), extraLabel = /^from:/.test(ex) ? 'Object from' : /^pw/.test(ex) ? 'PHG (power, height, gain)' : /^cse/.test(ex) ? 'Course and speed' : 'Extra';
       if (/^from:/.test(ex)) ex = ex.slice(5);
-      var rowsD = [['Station', g('1')], ['Type', g('B')], ['Heard', g('2')], ['Packet', g('0')], ['Grid', g('4')], ['Distance', g('5')], ['Latitude', g('7')], ['Longitude', g('8')], [extraLabel, ex], ['Comment', g('9')], ['Raw field 3', g('3')]];
+      var rowsD = [['Station', g('1')], ['Type', g('B')], ['Heard', g('2')], ['Packet', g('0')], ['Grid', g('4')], ['Distance', g('5')], ['Bearing', g('A') === '---' ? '---' : g('A') + '°'], ['Latitude', g('7')], ['Longitude', g('8')], [extraLabel, ex], ['Comment', g('9')], ['Raw field 3', g('3')]];
       scr.innerHTML = '<div style="display:grid;grid-template-columns:150px 1fr;gap:3px 12px">' + rowsD.map(function (r) { return '<span style="color:#8892a2">' + r[0] + '</span><b style="font-weight:600;overflow-wrap:anywhere">' + (r[1] || '—') + '</b>'; }).join('') + '</div>';
     } else scr.textContent = scrText(s);
     var tnc = f(s, 'Z') === '1' ? (f(s, '3') === '2' ? 'packet mode' : 'APRS mode') : 'off';

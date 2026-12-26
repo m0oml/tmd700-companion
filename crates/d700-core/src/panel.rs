@@ -342,6 +342,8 @@ pub struct StationDetail {
     pub grid: String,
     /// Distance from the radio's own position; `----km` when the radio has no position set.
     pub distance: String,
+    /// Bearing from the radio's own position in degrees (field `A`, three digits); `---` without a position.
+    pub bearing: String,
     pub latitude: String,
     pub longitude: String,
     pub comment: String,
@@ -483,6 +485,7 @@ impl PanelState {
             raw3: g('3'),
             grid: g('4'),
             distance: g('5'),
+            bearing: g('A'),
             latitude: g('7'),
             longitude: g('8'),
             comment: g('9'),
@@ -825,6 +828,7 @@ mod tests {
         assert_eq!((d.callsign.as_str(), d.heard.as_str(), d.grid.as_str()), ("G1SPQ", "22:32", "IO90AR"));
         assert_eq!(d.latitude, "N 50\u{b0}44.01'");
         assert_eq!((d.kind.as_str(), d.extra.as_str(), d.distance.as_str()), ("GOOD/RMC", "cse000. s000k", "----km"));
+        assert_eq!(d.bearing, "---");
     }
 
     #[test]
