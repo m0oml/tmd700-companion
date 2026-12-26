@@ -156,7 +156,15 @@ pub fn route(
             }
             let key = match &p[5..] {
                 "call" => Key::Call,
-                "f" => Key::Function,
+                "f" => {
+                    // With a PM recall pending (tag 4 = 8), F means "PM off": it drops the active PM and
+                    // the radio falls back to its plain settings. Make the caller say so explicitly.
+                    if h.state().fields.get(&'4').map(String::as_str) == Some("8") {
+                        return text(409, "F now would switch PM off; send /key/pm_off to confirm");
+                    }
+                    Key::Function
+                }
+                "pm_off" => Key::Function,
                 "mhz" => Key::Mhz,
                 "mute" => Key::Mute,
                 "ok" => Key::Ok,
@@ -284,6 +292,18 @@ mod tests {
             route(&h, "POST", "/key/0x8d", "127.0.0.1:8700", "1", 8700).status,
             404
         );
+    }
+
+    #[test]
+    fn f_after_pm_needs_the_explicit_pm_off_key() {
+        let h = handle();
+        let post = |k: &str| route(&h, "POST", k, "127.0.0.1:8700", "1", 8700).status;
+        assert_eq!(post("/key/f"), 200); // no PM pending: plain F
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(post("/key/pm"), 200);
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(post("/key/f"), 409); // PM pending: refused
+        assert_eq!(post("/key/pm_off"), 200); // explicit confirmation goes through
     }
 
     #[test]

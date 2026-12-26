@@ -47,7 +47,18 @@
   var memCard = document.querySelector('#mem .card'), memTab = memCard && memCard.querySelector('table');
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function post(u) { return fetch(u, { method: 'POST', headers: { 'X-D700': '1' } }).then(function (r) { return r.text(); }); }
+  var pmOffArmed = 0;
+  function post(u) {
+    // F while a PM recall is pending switches PM off (the radio then boots into its plain settings). The server
+    // refuses it with 409; pressing F again within 5 s confirms.
+    if (u === '/key/f' && Date.now() < pmOffArmed) { pmOffArmed = 0; u = '/key/pm_off'; }
+    return fetch(u, { method: 'POST', headers: { 'X-D700': '1' } }).then(function (r) {
+      return r.text().then(function (t) {
+        if (r.status === 409) { pmOffArmed = Date.now() + 5000; var m = document.getElementById('lv-msg'); if (m) m.textContent = 'PM pending: F will switch PM off. Press F again within 5 s to confirm, or any other key to cancel.'; }
+        return t;
+      });
+    });
+  }
   function cur() { return fetch('/state').then(function (r) { return r.json(); }); }
   function f(s, k) { return (s.fields || {})[k] || ''; }
   async function until(pred, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 4000)) { var s = await cur(); if (pred(s)) return s; await sleep(250); } return null; }
