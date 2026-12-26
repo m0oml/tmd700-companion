@@ -35,7 +35,7 @@
       draw(0, s.freq_a_hz, s.text_a, s.squelch_open_a, s.control_band, s.tx_band, s.transmitting_a);
       draw(1, s.freq_b_hz, s.text_b, s.squelch_open_b, s.control_band, s.tx_band, s.transmitting_b);
       if (demo) {
-        demo.textContent = 'LIVE · PANEL LINK' + (s.scanning ? ' · SCANNING' : '') + (s.reverse_a ? ' · REV' : '') + (s.menu ? ' · MENU ' + s.menu + ' ' + (s.menu_value || '') : '') + (s.memory_channel != null && s.memory_marker !== '0' ? ' · CH ' + s.memory_channel : '');
+        demo.textContent = 'LIVE · PANEL LINK' + (s.fields && /^[1-5]/.test(s.fields['7'] || '') ? ' · PM ' + s.fields['7'][0] : '') + (s.scanning ? ' · SCANNING' : '') + (s.reverse_a ? ' · REV' : '') + (s.menu ? ' · MENU ' + s.menu + ' ' + (s.menu_value || '') : '') + (s.memory_channel != null && s.memory_marker !== '0' ? ' · CH ' + s.memory_channel : '');
         demo.style.cssText = 'background:#1f3b2b;color:#6fe3a0';
       }
     }).catch(function () {
